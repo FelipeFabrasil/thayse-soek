@@ -185,7 +185,7 @@ export default function AppointmentsPage() {
             {vista === 'mes' ? 'CALENDÁRIO' : formatMonthYearUpper(current)}
           </p>
           <h1 className="font-display">{headerTitle}</h1>
-          <p className="muted">Sabrina Decker · agenda</p>
+          <p className="muted">Thayse Soek · agenda</p>
         </div>
         <div className="agenda-controls" role="toolbar" aria-label="Controles da agenda">
           <div

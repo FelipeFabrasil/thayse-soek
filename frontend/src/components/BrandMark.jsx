@@ -1,19 +1,22 @@
 import { Link } from 'react-router-dom'
 
-const LOGO_SRC = '/sabrina-decker-logo.jpg'
+/** Full wordmark + monogram (login / wide). */
+const LOGO_FULL = '/thayse-soek-logo.png'
+/** Monogram ts + eye (header / home circular mark). */
+const LOGO_MARK = '/thayse-soek-mark.png'
 
 const sizes = {
-  header: { width: 44, height: 44, className: 'brand-avatar' },
-  home: { width: 72, height: 72, className: 'brand-avatar home' },
-  login: { width: 280, height: 280, className: 'brand-avatar login' },
+  header: { width: 44, height: 44, className: 'brand-avatar', src: LOGO_MARK },
+  home: { width: 72, height: 72, className: 'brand-avatar home', src: LOGO_MARK },
+  login: { width: 320, height: 120, className: 'brand-avatar login', src: LOGO_FULL },
 }
 
 export function BrandMark({ href = '/', size = 'header', className = '' }) {
   const dims = sizes[size] || sizes.header
   const img = (
     <img
-      src={LOGO_SRC}
-      alt="Sabrina Decker Nails"
+      src={dims.src}
+      alt="Thayse Soek Lash Designer"
       className={dims.className}
       width={dims.width}
       height={dims.height}
@@ -34,7 +37,7 @@ export function BrandMark({ href = '/', size = 'header', className = '' }) {
 export function BrandWordmark({ compact = false }) {
   return (
     <span className="block">
-      <span className={`font-brand brand-name${compact ? '' : ''}`}>Sabrina Decker</span>
+      <span className={`font-brand brand-name${compact ? '' : ''}`}>Thayse Soek</span>
       {!compact ? (
         <span
           style={{
@@ -47,7 +50,7 @@ export function BrandWordmark({ compact = false }) {
             color: 'var(--muted)',
           }}
         >
-          Nail Designer
+          Lash Designer
         </span>
       ) : null}
     </span>

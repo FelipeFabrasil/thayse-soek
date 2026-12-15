@@ -118,7 +118,7 @@ export function whatsappShareUrl(phone, text) {
 /** Agenda confirmation text aligned with backend batch WhatsApp message. */
 export function formatAgendaConfirmationText(clientName, appointments) {
   const lines = [
-    `Olá ${clientName}! Seus horários com Sabrina Decker foram confirmados:`,
+    `Olá ${clientName}! Seus horários com Thayse Soek foram confirmados:`,
     '',
   ]
   const sorted = [...(appointments || [])].sort(
@@ -145,7 +145,7 @@ export function formatPriceCatalogText(services) {
     .slice()
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'))
   const lines = [
-    'Sabrina Decker',
+    'Thayse Soek',
     'Tabela de Valores',
     '',
     'Cada detalhe, uma extensão da sua beleza.',

@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext'
 import { mainNav } from '../lib/nav'
 
 function firstName(fullName) {
-  if (!fullName?.trim()) return 'Sabrina'
+  if (!fullName?.trim()) return 'Thayse'
   return fullName.trim().split(/\s+/)[0]
 }
 
@@ -18,7 +18,7 @@ export default function HomePage() {
         <BrandMark href={null} size="home" />
         <div>
           <p className="font-brand">Bem-vinda, {welcomeName}</p>
-          <p>Sabrina Decker · nail designer — escolha por onde começar</p>
+          <p>Thayse Soek · lash designer — escolha por onde começar</p>
         </div>
       </div>
 

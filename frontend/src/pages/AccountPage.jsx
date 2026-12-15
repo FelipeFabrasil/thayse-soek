@@ -50,7 +50,7 @@ export default function AccountPage() {
         <div>
           <h2 className="font-display account-whatsapp-title">WhatsApp</h2>
           <p className="muted">
-            Conecte o número da Sabrina para enviar a agenda e os lembretes automáticos de 24h.
+            Conecte o número da Thayse para enviar a agenda e os lembretes automáticos de 24h.
           </p>
         </div>
         <Link to="/whatsapp" className="btn btn-primary">

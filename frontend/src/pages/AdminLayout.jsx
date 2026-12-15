@@ -13,7 +13,7 @@ export default function AdminLayout() {
         <div className="app-header-inner">
           <Link to="/" className="brand-link">
             <BrandMark href={null} />
-            <span className="font-brand brand-name">Sabrina Decker</span>
+            <span className="font-brand brand-name">Thayse Soek</span>
           </Link>
           <div className="header-actions">
             <span className="header-user">{user?.name || 'Dona'}</span>

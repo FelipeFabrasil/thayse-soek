@@ -397,10 +397,10 @@ export default function WhatsAppConnectPage() {
               <ol className="whatsapp-steps">
                 <li>
                   Abra esta página em <strong>outro aparelho</strong> (computador ou outro celular).
-                  Não dá para escanear o QR na própria tela do WhatsApp da Sabrina.
+                  Não dá para escanear o QR na própria tela do WhatsApp da Thayse.
                 </li>
                 <li>
-                  No celular da Sabrina: <strong>WhatsApp → Aparelhos conectados → Conectar um
+                  No celular da Thayse: <strong>WhatsApp → Aparelhos conectados → Conectar um
                   aparelho</strong> e aponte a câmera para o QR abaixo.
                 </li>
               </ol>
@@ -439,7 +439,7 @@ export default function WhatsAppConnectPage() {
                   outro aparelho.
                 </Alert>
                 <ol className="whatsapp-steps">
-                  <li>Digite o WhatsApp da Sabrina (DDD + número) e toque em Gerar código.</li>
+                  <li>Digite o WhatsApp da Thayse (DDD + número) e toque em Gerar código.</li>
                   <li>
                     No celular: <strong>WhatsApp → Aparelhos conectados → Conectar um aparelho →
                     Conectar com número de telefone</strong>.

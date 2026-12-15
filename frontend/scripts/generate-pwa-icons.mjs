@@ -1,6 +1,6 @@
 /**
- * Generates PWA PNG icons from the real Sabrina Decker Nails logo.
- * Source: frontend/public/sabrina-decker-logo.jpg (circular mark used in admin/login).
+ * Generates PWA PNG icons from the Thayse Soek monogram mark (ts + eye).
+ * Source: frontend/public/thayse-soek-mark.png (transparent square mark).
  *
  * Requires sharp (not a runtime dep): npm i --no-save sharp && npm run icons:generate
  *
@@ -17,12 +17,12 @@ const outDir = join(publicDir, 'icons')
 mkdirSync(outDir, { recursive: true })
 
 /** Bump this to cache-bust apple-touch-icon / favicon URLs (iOS caches at add-to-home-screen). */
-const ICON_VERSION = '2'
+const ICON_VERSION = '3'
 
-const logoPath = join(publicDir, 'sabrina-decker-logo.jpg')
+const markPath = join(publicDir, 'thayse-soek-mark.png')
 
-// Interior cream of the circular logo (sampled from the JPEG fill, not the white corners).
-const BG = { r: 254, g: 239, b: 234, alpha: 1 }
+// Soft blush canvas (keeps existing app palette; iOS apple-touch needs opaque).
+const BG = { r: 253, g: 242, b: 247, alpha: 1 }
 
 function circleMask(size) {
   const r = size / 2
@@ -34,43 +34,27 @@ function circleMask(size) {
 }
 
 /**
- * Trim the JPEG's near-white padding, square-crop, resize, and clip to a circle
- * so the rose-gold ring is the edge (no white corners on the blush canvas).
+ * Resize the transparent mark and clip to a circle for avatar-style icons.
  */
-async function circularLogo(pixelSize) {
-  const trimmed = await sharp(logoPath)
-    .trim({
-      background: { r: 254, g: 254, b: 254 },
-      threshold: 12,
-    })
-    .png()
-    .toBuffer()
-
-  const meta = await sharp(trimmed).metadata()
-  const side = Math.min(meta.width, meta.height)
-  const left = Math.floor(((meta.width ?? side) - side) / 2)
-  const top = Math.floor(((meta.height ?? side) - side) / 2)
-
-  const square = await sharp(trimmed)
-    .extract({ left, top, width: side, height: side })
-    .resize(pixelSize, pixelSize, { fit: 'fill', kernel: 'lanczos3' })
+async function circularMark(pixelSize) {
+  const resized = await sharp(markPath)
+    .resize(pixelSize, pixelSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .ensureAlpha()
     .png()
     .toBuffer()
 
-  return sharp(square)
+  return sharp(resized)
     .composite([{ input: circleMask(pixelSize), blend: 'dest-in' }])
     .png()
     .toBuffer()
 }
 
 /**
- * Solid square (no own corner radius — iOS applies the squircle) + centered circular logo.
- * Flattened: iOS apple-touch-icon does not accept transparency (shows black).
+ * Solid square + centered circular mark. Flattened for iOS apple-touch-icon.
  */
 async function renderIcon(size, logoRatio) {
   const logoSize = Math.round(size * logoRatio)
-  const logo = await circularLogo(logoSize)
+  const logo = await circularMark(logoSize)
   const offset = Math.round((size - logoSize) / 2)
 
   return sharp({
@@ -89,11 +73,9 @@ async function renderIcon(size, logoRatio) {
 }
 
 const targets = [
-  // Comfortable margin so iOS rounding does not clip the ring.
   { name: 'apple-touch-icon.png', size: 180, logoRatio: 0.84 },
   { name: 'icon-192.png', size: 192, logoRatio: 0.86 },
   { name: 'icon-512.png', size: 512, logoRatio: 0.86 },
-  // Maskable safe zone is the inner ~80%.
   { name: 'icon-512-maskable.png', size: 512, logoRatio: 0.8 },
 ]
 
