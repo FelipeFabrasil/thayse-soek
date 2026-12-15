@@ -1,0 +1,184 @@
+# Produção na VPS (Hostinger / Ubuntu) — API + Vite/nginx + Postgres + Evolution + Caddy.
+# Uso: docs/deploy-hostinger.md
+#
+#   cp .env.production.example .env   # edite segredos na VPS
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Rede interna: web (nginx) → api:8080 · api → postgres / evolution-api:8081
+# Público: só Caddy (80/443). Postgres e Redis NÃO são publicados.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sabrina-decker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sabrina_decker}
+      POSTGRES_USER: ${POSTGRES_USER:-sabrina}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sabrina
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sabrina-decker-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DATABASE_URL: "postgres://${POSTGRES_USER:-sabrina}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sabrina_decker}"
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      OWNER_USERNAME: "${OWNER_USERNAME:-Sabrina Decker}"
+      OWNER_NAME: ${OWNER_NAME:-Sabrina Decker}
+      OWNER_INVITE_CODE: "${OWNER_INVITE_CODE:?set OWNER_INVITE_CODE in .env}"
+      DEV_USERNAME: "${DEV_USERNAME:-Felipe Fabrasil}"
+      DEV_NAME: "${DEV_NAME:-Felipe Fabrasil}"
+      DEV_EMAIL: "${DEV_EMAIL:-dev@sabrina-decker.local}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-https://${DOMAIN}}"
+      JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
+      H2_CONSOLE_ENABLED: "false"
+      EVOLUTION_ENABLED: ${EVOLUTION_ENABLED:-true}
+      EVOLUTION_BASE_URL: ${EVOLUTION_BASE_URL:-http://evolution-api:8081}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-sabrina-decker}
+      REMINDER_HOURS_BEFORE: ${REMINDER_HOURS_BEFORE:-24}
+      REMINDER_CHECK_INTERVAL_MS: ${REMINDER_CHECK_INTERVAL_MS:-300000}
+      TZ: America/Sao_Paulo
+    networks:
+      - sabrina
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sabrina-decker-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    networks:
+      - sabrina
+
+  # --- Evolution (WhatsApp) — instância SEPARADA da Carol / Estética Deichmann ---
+  evolution-postgres:
+    image: postgres:16-alpine
+    container_name: sabrina-evolution-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_POSTGRES_PASSWORD:-evolution}
+      PGPORT: "5433"
+    command: ["postgres", "-p", "5433"]
+    volumes:
+      - evolution_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution -p 5433"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sabrina
+
+  evolution-redis:
+    image: redis:7-alpine
+    container_name: sabrina-evolution-redis
+    restart: unless-stopped
+    command: ["redis-server", "--port", "6380", "--appendonly", "yes"]
+    volumes:
+      - evolution_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "6380", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - sabrina
+
+  # Evolution dedicada da Sabrina (volumes/DB próprios). NÃO é o host da Carol.
+  # Imagem alinhada à Carol (v2.3.8) — Baileys na 2.2.3 dava Timed Out / pairingCode vazio.
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.8
+    container_name: sabrina-evolution-api
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: "8081"
+      SERVER_URL: ${EVOLUTION_SERVER_URL:-http://evolution-api:8081}
+      AUTHENTICATION_API_KEY: "${EVOLUTION_API_KEY:?set EVOLUTION_API_KEY in .env}"
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
+      LANGUAGE: pt
+      DOCKER_ENV: "true"
+      NODE_OPTIONS: "--dns-result-order=ipv4first"
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_POSTGRES_PASSWORD:-evolution}@evolution-postgres:5433/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: evolution_sabrina
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
+      DATABASE_SAVE_DATA_CONTACTS: "true"
+      DATABASE_SAVE_DATA_CHATS: "true"
+      DATABASE_SAVE_DATA_LABELS: "true"
+      DATABASE_SAVE_DATA_HISTORIC: "true"
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://evolution-redis:6380/1
+      CACHE_REDIS_PREFIX_KEY: evolution
+      # Obrigatório no container (Carol usa o mesmo trio). Sem isso Baileys timeout / pairingCode null.
+      CONFIG_SESSION_PHONE_CLIENT: ${CONFIG_SESSION_PHONE_CLIENT:-Chrome}
+      CONFIG_SESSION_PHONE_NAME: ${CONFIG_SESSION_PHONE_NAME:-Chrome}
+      CONFIG_SESSION_PHONE_VERSION: ${CONFIG_SESSION_PHONE_VERSION:-2.3000.1037170828}
+      LOG_LEVEL: ERROR,WARN,INFO,LOG
+      QRCODE_LIMIT: "30"
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks:
+      - sabrina
+
+  # HTTPS + reverse proxy (domínio → nginx/Vite; /api já é same-origin no nginx)
+  caddy:
+    image: caddy:2-alpine
+    container_name: sabrina-decker-caddy
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: "${DOMAIN:?set DOMAIN in .env}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - sabrina
+
+networks:
+  sabrina:
+    name: sabrina-net
+    driver: bridge
+
+volumes:
+  postgres_data:
+  evolution_postgres_data:
+  evolution_redis_data:
+  evolution_instances:
+  caddy_data:
+  caddy_config:

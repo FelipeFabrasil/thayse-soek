@@ -1,0 +1,69 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: sabrina-decker-scheduling
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:file:./data/sabrina-decker;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE}
+    username: ${DATABASE_USERNAME:sa}
+    password: ${DATABASE_PASSWORD:}
+    driver-class-name: ${DATABASE_DRIVER:org.h2.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: America/Sao_Paulo
+  h2:
+    console:
+      enabled: ${H2_CONSOLE_ENABLED:true}
+      path: /h2-console
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-to-a-long-random-secret-key-at-least-32-chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  owner:
+    username: ${OWNER_USERNAME:Sabrina Decker}
+    # Legacy — only used to find rows seeded before username login.
+    email: ${OWNER_EMAIL:}
+    # Legacy bootstrap only — first access uses invite code (OWNER_INVITE_CODE), not this password.
+    password: ${OWNER_PASSWORD:sabrina123}
+    invite-code: ${OWNER_INVITE_CODE:sabrina-primeira-senha}
+    name: ${OWNER_NAME:Sabrina Decker}
+    # Optional second admin (developer). Empty DEV_USERNAME skips the seed.
+    # First access uses the same OWNER_INVITE_CODE; never stores a password here.
+    dev-username: ${DEV_USERNAME:Felipe Fabrasil}
+    dev-name: ${DEV_NAME:Felipe Fabrasil}
+    # Placeholder only (unique vs OWNER_EMAIL). Not a real mailbox; never a password.
+    dev-email: ${DEV_EMAIL:dev@sabrina-decker.local}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://*.trycloudflare.com}
+  evolution:
+    base-url: ${EVOLUTION_BASE_URL:}
+    api-key: ${EVOLUTION_API_KEY:}
+    instance: ${EVOLUTION_INSTANCE:}
+    enabled: ${EVOLUTION_ENABLED:false}
+  reminders:
+    hours-before: ${REMINDER_HOURS_BEFORE:24}
+    check-interval-ms: ${REMINDER_CHECK_INTERVAL_MS:300000}
+
+---
+# Profile for Postgres (local/prod). Example:
+# SPRING_PROFILES_ACTIVE=postgres
+# DATABASE_URL=jdbc:postgresql://localhost:5432/sabrina_decker
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/sabrina_decker}
+    username: ${DATABASE_USERNAME:sabrina}
+    password: ${DATABASE_PASSWORD:sabrina}
+    driver-class-name: org.postgresql.Driver
+  h2:
+    console:
+      enabled: false

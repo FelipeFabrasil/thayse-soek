@@ -1,0 +1,8 @@
+# Proxy HTTPS para o nginx (Vite estático; /api → Spring na rede Docker).
+# Variável DOMAIN vem do docker-compose.prod.yml / .env
+# Ex.: DOMAIN=agenda.sabrinadecker.com.br
+
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy web:80
+}

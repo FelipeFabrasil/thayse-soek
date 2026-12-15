@@ -1,0 +1,769 @@
+package com.sabrinadecker.scheduling.whatsapp;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+/**
+ * Thin Evolution API client. Always scopes calls to {@link EvolutionProperties#getInstance()} so
+ * sibling instances on a shared Evolution host (e.g. Carol) are never touched.
+ */
+@Component
+public class EvolutionWhatsAppClient {
+
+    private static final Logger log = LoggerFactory.getLogger(EvolutionWhatsAppClient.class);
+
+    public static final String DISCONNECTED_DETAIL =
+            "WhatsApp desconectado. Abra Conta → Conectar WhatsApp e escaneie o QR no celular.";
+
+    /**
+     * Keep pairing under the nginx/Caddy proxy budget. Prefer delete+recreate with {@code number}
+     * over long connect polling (v2.2.x often never fills {@code pairingCode} on a stale instance).
+     */
+    static final int DEFAULT_PAIRING_ATTEMPTS = 2;
+
+    static final long DEFAULT_PAIRING_RETRY_MS = 250L;
+
+    private static final Pattern EIGHT_CHAR_CODE = Pattern.compile("^[A-Za-z0-9]{8}$");
+
+    private final EvolutionProperties properties;
+    private final RestClient.Builder restClientBuilder;
+
+    /** Package-visible so unit tests can skip sleeps. */
+    int pairingAttempts = DEFAULT_PAIRING_ATTEMPTS;
+
+    long pairingRetryMs = DEFAULT_PAIRING_RETRY_MS;
+
+    public EvolutionWhatsAppClient(
+            EvolutionProperties properties, RestClient.Builder restClientBuilder) {
+        this.properties = properties;
+        this.restClientBuilder = restClientBuilder;
+    }
+
+    public SendResult sendText(String phone, String text) {
+        if (!properties.isConfigured()) {
+            String stubMessage =
+                    "[STUB] WhatsApp não enviado — Evolution API desabilitada ou sem config. "
+                            + "Destino="
+                            + phone
+                            + " Texto="
+                            + text;
+            log.info(stubMessage);
+            return new SendResult(false, "stub", stubMessage);
+        }
+
+        ConnectionSnapshot connection = connectionState();
+        if (!connection.connected()) {
+            log.warn(
+                    "WhatsApp send blocked — instance {} state={}",
+                    properties.getInstance(),
+                    connection.state());
+            return new SendResult(false, "disconnected", DISCONNECTED_DETAIL);
+        }
+
+        String base = baseUrl();
+        String url = base + "/message/sendText/" + properties.getInstance();
+        String number = normalizePhone(phone);
+
+        try {
+            client()
+                    .post()
+                    .uri("/message/sendText/" + properties.getInstance())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("number", number, "text", text))
+                    .retrieve()
+                    .toBodilessEntity();
+
+            log.info("WhatsApp reminder sent via Evolution to {} ({})", number, url);
+            return new SendResult(true, "evolution", "Mensagem enviada via Evolution API");
+        } catch (RestClientException ex) {
+            log.error("Failed to send WhatsApp via Evolution: {}", ex.getMessage());
+            if (looksDisconnected(ex)) {
+                return new SendResult(false, "disconnected", DISCONNECTED_DETAIL);
+            }
+            return new SendResult(false, "evolution-error", ex.getMessage());
+        }
+    }
+
+    public ConnectionSnapshot connectionState() {
+        if (!properties.isConfigured()) {
+            return ConnectionSnapshot.unconfigured();
+        }
+        try {
+            JsonNode body =
+                    client()
+                            .get()
+                            .uri("/instance/connectionState/" + properties.getInstance())
+                            .retrieve()
+                            .body(JsonNode.class);
+            String state = readState(body);
+            String phone = "open".equalsIgnoreCase(state) ? resolveOwnerPhone() : null;
+            return new ConnectionSnapshot(true, true, state, properties.getInstance(), null, phone);
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404) {
+                return new ConnectionSnapshot(
+                        true,
+                        true,
+                        "missing",
+                        properties.getInstance(),
+                        "Instância ainda não criada",
+                        null);
+            }
+            log.warn("connectionState failed: {}", ex.getMessage());
+            return new ConnectionSnapshot(
+                    true, true, "error", properties.getInstance(), shortMessage(ex), null);
+        } catch (RestClientException ex) {
+            log.warn("connectionState unreachable: {}", ex.getMessage());
+            return new ConnectionSnapshot(
+                    true, false, "unreachable", properties.getInstance(), shortMessage(ex), null);
+        }
+    }
+
+    /**
+     * Ensures the configured instance exists, then returns QR payload when not yet connected.
+     * Never creates or mutates any other instance name. Pass {@code force=true} only after the
+     * owner confirms replacing an already-open session.
+     */
+    public QrSnapshot fetchQr() {
+        return fetchQr(false);
+    }
+
+    public QrSnapshot fetchQr(boolean force) {
+        if (!properties.isConfigured()) {
+            return QrSnapshot.unconfigured();
+        }
+        ConnectionSnapshot state = connectionState();
+        if (state.connected()) {
+            if (!force) {
+                return new QrSnapshot(
+                        true,
+                        "open",
+                        properties.getInstance(),
+                        null,
+                        null,
+                        "WhatsApp já conectado");
+            }
+            logout();
+        }
+        return connect(null);
+    }
+
+    /**
+     * Requests an 8-character phone pairing code from Evolution.
+     *
+     * <p>Evolution v2.3.x (same routes as 2.2): pairing is reliable when the number is set at
+     * <strong>create</strong> time. We delete only {@link EvolutionProperties#getInstance()} and
+     * recreate with {@code number}, {@code qrcode:false}, {@code WHATSAPP-BAILEYS}, then call {@code
+     * connect?number=} at most twice (fast — avoids proxy timeouts). Never treats the QR {@code
+     * code} (e.g. {@code 2@…}) as the pairing code. Never deletes an open session unless {@code
+     * force=true}.
+     */
+    public QrSnapshot fetchPairingCode(String phone) {
+        return fetchPairingCode(phone, false);
+    }
+
+    public QrSnapshot fetchPairingCode(String phone, boolean force) {
+        String number = requireBrazilWhatsAppNumber(phone);
+        if (!properties.isConfigured()) {
+            return QrSnapshot.unconfigured();
+        }
+
+        ConnectionSnapshot state = connectionState();
+        if (state.connected()) {
+            if (!force) {
+                return new QrSnapshot(
+                        true,
+                        "open",
+                        properties.getInstance(),
+                        null,
+                        null,
+                        "WhatsApp já conectado");
+            }
+            logout();
+        }
+
+        // Stale sessions return pairingCode:null forever — recreate this instance only.
+        deleteInstanceQuietly();
+        QrSnapshot fromCreate = createInstance(number, false);
+        if (fromCreate != null && fromCreate.pairingCode() != null) {
+            return fromCreate;
+        }
+
+        RestClientException lastError = null;
+        int attempts = Math.max(1, pairingAttempts);
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            try {
+                JsonNode body = requestConnect(number);
+                logDebugConnectShape(body, true, attempt);
+                String connectedState = readState(body);
+                if ("open".equalsIgnoreCase(connectedState)) {
+                    return new QrSnapshot(
+                            true,
+                            "open",
+                            properties.getInstance(),
+                            null,
+                            null,
+                            "WhatsApp já conectado");
+                }
+                String pairingCode = extractPairingCode(body);
+                if (pairingCode != null) {
+                    return new QrSnapshot(
+                            true,
+                            connectedState != null ? connectedState : "connecting",
+                            properties.getInstance(),
+                            null,
+                            pairingCode,
+                            null);
+                }
+                log.info(
+                        "Evolution pairingCode still empty for {} (attempt {}/{})",
+                        properties.getInstance(),
+                        attempt,
+                        attempts);
+            } catch (RestClientException ex) {
+                lastError = ex;
+                log.warn(
+                        "connect?number= failed attempt {}/{}: {}",
+                        attempt,
+                        attempts,
+                        ex.getMessage());
+            }
+            if (attempt < attempts) {
+                sleepQuietly(pairingRetryMs);
+            }
+        }
+
+        throw new EvolutionClientException(
+                "Código de pareamento não veio da Evolution. Confira CONFIG_SESSION_PHONE_VERSION"
+                        + " no Evolution da Sabrina, toque em Gerar código de novo, ou use QR no"
+                        + " computador.",
+                lastError);
+    }
+
+    private QrSnapshot connect(String numberOrNull) {
+        if (!properties.isConfigured()) {
+            return QrSnapshot.unconfigured();
+        }
+
+        ConnectionSnapshot state = connectionState();
+        if (state.connected()) {
+            return new QrSnapshot(
+                    true,
+                    "open",
+                    properties.getInstance(),
+                    null,
+                    null,
+                    "WhatsApp já conectado");
+        }
+
+        if ("missing".equals(state.state())) {
+            createInstance(null, true);
+        }
+
+        try {
+            JsonNode body = requestConnect(null);
+            logDebugConnectShape(body, false, 1);
+
+            String connectedState = readState(body);
+            if ("open".equalsIgnoreCase(connectedState)) {
+                return new QrSnapshot(
+                        true,
+                        "open",
+                        properties.getInstance(),
+                        null,
+                        null,
+                        "WhatsApp já conectado");
+            }
+
+            String base64 = extractQrBase64(body);
+            String pairingCode = extractPairingCode(body);
+            String nextState = connectedState != null ? connectedState : "connecting";
+
+            if (base64 == null && pairingCode == null) {
+                return new QrSnapshot(
+                        true,
+                        nextState,
+                        properties.getInstance(),
+                        null,
+                        null,
+                        "QR ainda não disponível — toque em Atualizar em instantes");
+            }
+
+            return new QrSnapshot(
+                    true, nextState, properties.getInstance(), base64, pairingCode, null);
+        } catch (RestClientException ex) {
+            log.error("connect failed: {}", ex.getMessage());
+            throw new EvolutionClientException("Não foi possível obter o QR do WhatsApp", ex);
+        }
+    }
+
+    private JsonNode requestConnect(String numberOrNull) {
+        boolean phonePairing = numberOrNull != null && !numberOrNull.isBlank();
+        return client()
+                .get()
+                .uri(uriBuilder -> {
+                    var builder =
+                            uriBuilder.path("/instance/connect/" + properties.getInstance());
+                    if (phonePairing) {
+                        builder.queryParam("number", numberOrNull);
+                    }
+                    return builder.build();
+                })
+                .retrieve()
+                .body(JsonNode.class);
+    }
+
+    /** Deletes only {@link EvolutionProperties#getInstance()} — never Carol / other names. */
+    private void deleteInstanceQuietly() {
+        String name = properties.getInstance();
+        try {
+            client()
+                    .delete()
+                    .uri("/instance/delete/" + name)
+                    .retrieve()
+                    .toBodilessEntity();
+            log.info("Deleted Evolution instance {} before phone pairing recreate", name);
+            sleepQuietly(Math.min(pairingRetryMs, 300L));
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() != 404) {
+                log.info("delete {} before pairing: {}", name, ex.getMessage());
+            }
+        } catch (RestClientException ex) {
+            log.info("delete {} before pairing skipped: {}", name, ex.getMessage());
+        }
+    }
+
+    /** Normalizes DDD+number (or already-prefixed 55…) into digits for Evolution. */
+    public static String requireBrazilWhatsAppNumber(String phone) {
+        if (phone == null || phone.isBlank()) {
+            throw new IllegalArgumentException("Informe o número do WhatsApp (DDD + número)");
+        }
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.startsWith("55") && digits.length() >= 12 && digits.length() <= 13) {
+            return digits;
+        }
+        if (digits.length() == 10 || digits.length() == 11) {
+            return "55" + digits;
+        }
+        throw new IllegalArgumentException(
+                "Número inválido. Use DDD + número (ex.: 11987654321)");
+    }
+
+    public ConnectionSnapshot logout() {
+        if (!properties.isConfigured()) {
+            return ConnectionSnapshot.unconfigured();
+        }
+        try {
+            client()
+                    .delete()
+                    .uri("/instance/logout/" + properties.getInstance())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() != 404) {
+                throw new EvolutionClientException("Falha ao desconectar o WhatsApp", ex);
+            }
+        } catch (RestClientException ex) {
+            throw new EvolutionClientException("Falha ao desconectar o WhatsApp", ex);
+        }
+        return connectionState();
+    }
+
+    public QrSnapshot reconnect() {
+        if (!properties.isConfigured()) {
+            return QrSnapshot.unconfigured();
+        }
+        ConnectionSnapshot before = connectionState();
+        if (before.connected()) {
+            logout();
+        } else if ("missing".equals(before.state())) {
+            createInstance(null, true);
+        } else {
+            tryRestart();
+        }
+        return fetchQr();
+    }
+
+    /**
+     * @param number optional WhatsApp number (with country code) for phone pairing at create time
+     * @param wantQr whether Evolution should prefer QR payload on create
+     * @return snapshot when create body already includes a pairing code; otherwise {@code null}
+     */
+    private QrSnapshot createInstance(String number, boolean wantQr) {
+        String name = properties.getInstance();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("instanceName", name);
+        payload.put("qrcode", wantQr);
+        payload.put("integration", "WHATSAPP-BAILEYS");
+        if (number != null && !number.isBlank()) {
+            payload.put("number", number);
+        }
+        try {
+            JsonNode body =
+                    client()
+                            .post()
+                            .uri("/instance/create")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(payload)
+                            .retrieve()
+                            .body(JsonNode.class);
+            log.info("Created Evolution instance {} (qrcode={}, hasNumber={})", name, wantQr, number != null);
+            logDebugConnectShape(body, number != null, 0);
+            String pairingCode = extractPairingCode(body);
+            if (pairingCode != null) {
+                return new QrSnapshot(
+                        true, "connecting", name, null, pairingCode, null);
+            }
+            // Create responses sometimes nest under qrcode.
+            if (body != null && body.has("qrcode")) {
+                pairingCode = extractPairingCode(body.get("qrcode"));
+                if (pairingCode != null) {
+                    return new QrSnapshot(
+                            true, "connecting", name, null, pairingCode, null);
+                }
+            }
+            return null;
+        } catch (RestClientResponseException ex) {
+            String responseBody = ex.getResponseBodyAsString();
+            if (ex.getStatusCode().value() == 403
+                    || (responseBody != null && responseBody.toLowerCase().contains("already"))) {
+                log.info("Evolution instance {} already present", name);
+                return null;
+            }
+            throw new EvolutionClientException("Não foi possível criar a instância WhatsApp", ex);
+        } catch (RestClientException ex) {
+            throw new EvolutionClientException("Não foi possível criar a instância WhatsApp", ex);
+        }
+    }
+
+    /**
+     * Evolution v2 connect body uses {@code pairingCode} for the 8-char phone code. The sibling
+     * {@code code} field is the QR string (often {@code 2@…}) and must not be shown as the code.
+     */
+    static String extractPairingCode(JsonNode body) {
+        if (body == null || body.isNull() || body.isMissingNode()) {
+            return null;
+        }
+        String direct = normalizePairingCode(textOrNull(body, "pairingCode"));
+        if (direct != null) {
+            return direct;
+        }
+        for (String nest : new String[] {"qrcode", "qr", "qrCode", "instance"}) {
+            if (body.has(nest) && body.get(nest).isObject()) {
+                String nested = normalizePairingCode(textOrNull(body.get(nest), "pairingCode"));
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        // Rare builds put the 8-char value in "code" — only accept if it looks like a pairing code.
+        String maybeCode = normalizePairingCode(textOrNull(body, "code"));
+        if (maybeCode != null) {
+            return maybeCode;
+        }
+        return null;
+    }
+
+    static String normalizePairingCode(String raw) {
+        if (raw == null || raw.isBlank() || "null".equalsIgnoreCase(raw.trim())) {
+            return null;
+        }
+        String compact = raw.replace("-", "").replace(" ", "").trim();
+        if (EIGHT_CHAR_CODE.matcher(compact).matches()) {
+            return compact.toUpperCase();
+        }
+        return null;
+    }
+
+    private void logDebugConnectShape(JsonNode body, boolean phonePairing, int attempt) {
+        if (!log.isDebugEnabled()) {
+            return;
+        }
+        if (body == null) {
+            log.debug(
+                    "Evolution connect response null (phonePairing={}, attempt={}, instance={})",
+                    phonePairing,
+                    attempt,
+                    properties.getInstance());
+            return;
+        }
+        String keys = body.isObject() ? body.fieldNames().hasNext()
+                ? String.join(",", iterableToList(body.fieldNames()))
+                : "" : body.getNodeType().name();
+        String pairing = textOrNull(body, "pairingCode");
+        String code = textOrNull(body, "code");
+        boolean hasBase64 = body.has("base64") && !body.get("base64").isNull();
+        Integer count = body.has("count") && body.get("count").canConvertToInt()
+                ? body.get("count").asInt()
+                : null;
+        log.debug(
+                "Evolution connect shape instance={} phonePairing={} attempt={} keys=[{}]"
+                        + " pairingCodePresent={} pairingCodeLen={} codeLooksLikeQr={} codeLen={}"
+                        + " hasBase64={} count={}",
+                properties.getInstance(),
+                phonePairing,
+                attempt,
+                keys,
+                pairing != null && !pairing.isBlank() && !"null".equalsIgnoreCase(pairing),
+                pairing == null ? 0 : pairing.length(),
+                code != null && code.contains("@"),
+                code == null ? 0 : Math.min(code.length(), 64),
+                hasBase64,
+                count);
+    }
+
+    private static java.util.List<String> iterableToList(Iterator<String> it) {
+        java.util.ArrayList<String> list = new java.util.ArrayList<>();
+        while (it.hasNext()) {
+            list.add(it.next());
+        }
+        return list;
+    }
+
+    private static void sleepQuietly(long ms) {
+        if (ms <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Evolution v2.2+/v2.3.x: restart is POST {@code /instance/restart/{instance}} (not PUT). */
+    private void tryRestart() {
+        try {
+            client()
+                    .post()
+                    .uri("/instance/restart/" + properties.getInstance())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            log.info("restart skipped for {}: {}", properties.getInstance(), ex.getMessage());
+        }
+    }
+
+    private RestClient client() {
+        return restClientBuilder
+                .baseUrl(baseUrl())
+                .defaultHeader("apikey", properties.getApiKey())
+                .build();
+    }
+
+    private String baseUrl() {
+        return properties.getBaseUrl().replaceAll("/$", "");
+    }
+
+    private static String normalizePhone(String phone) {
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.startsWith("55")) {
+            return digits;
+        }
+        if (digits.length() <= 11) {
+            return "55" + digits;
+        }
+        return digits;
+    }
+
+    private static boolean looksDisconnected(RestClientException ex) {
+        String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
+        return msg.contains("not connected")
+                || msg.contains("connection closed")
+                || msg.contains("\"close\"")
+                || msg.contains("disconnect");
+    }
+
+    private static String readState(JsonNode body) {
+        if (body == null) {
+            return null;
+        }
+        if (body.has("instance") && body.get("instance").has("state")) {
+            return body.get("instance").get("state").asText(null);
+        }
+        if (body.has("state")) {
+            return body.get("state").asText(null);
+        }
+        return null;
+    }
+
+    /** Best-effort owner number for the open session (never throws). */
+    private String resolveOwnerPhone() {
+        try {
+            JsonNode body =
+                    client()
+                            .get()
+                            .uri(uriBuilder ->
+                                    uriBuilder
+                                            .path("/instance/fetchInstances")
+                                            .queryParam("instanceName", properties.getInstance())
+                                            .build())
+                            .retrieve()
+                            .body(JsonNode.class);
+            return extractOwnerPhone(body);
+        } catch (RestClientException ex) {
+            log.debug("owner phone lookup skipped: {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    /** Package-visible for unit tests. */
+    static String extractOwnerPhone(JsonNode body) {
+        if (body == null || body.isNull() || body.isMissingNode()) {
+            return null;
+        }
+        if (body.isArray()) {
+            if (body.isEmpty()) {
+                return null;
+            }
+            return extractOwnerPhone(body.get(0));
+        }
+        for (String key : new String[] {"ownerJid", "owner", "wuid", "number", "phone"}) {
+            String digits = digitsFromJid(textOrNull(body, key));
+            if (digits != null) {
+                return digits;
+            }
+        }
+        if (body.has("instance")) {
+            return extractOwnerPhone(body.get("instance"));
+        }
+        return null;
+    }
+
+    static String digitsFromJid(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String local = raw.split("@", 2)[0];
+        String beforeDevice = local.split(":", 2)[0];
+        String digits = beforeDevice.replaceAll("\\D", "");
+        return digits.length() >= 10 ? digits : null;
+    }
+
+    private static String extractQrBase64(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        String direct = textOrNull(node, "base64");
+        if (direct != null && !direct.isBlank()) {
+            return normalizeDataUrl(direct);
+        }
+        // Some Evolution builds nest base64 under qrcode / qr.
+        for (String key : new String[] {"qrcode", "qr", "qrCode"}) {
+            if (node.has(key)) {
+                String nested = extractQrBase64(node.get(key));
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        // Last resort: scan one level for a data:image / long base64 field.
+        Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> entry = fields.next();
+            if (entry.getValue() != null && entry.getValue().isTextual()) {
+                String value = entry.getValue().asText();
+                if (value.startsWith("data:image") || (value.length() > 200 && looksBase64(value))) {
+                    return normalizeDataUrl(value);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeDataUrl(String value) {
+        if (value.startsWith("data:")) {
+            return value;
+        }
+        return "data:image/png;base64," + value;
+    }
+
+    private static boolean looksBase64(String value) {
+        return value.matches("^[A-Za-z0-9+/=\\r\\n]+$");
+    }
+
+    private static String textOrNull(JsonNode node, String field) {
+        if (node == null || !node.has(field) || node.get(field).isNull()) {
+            return null;
+        }
+        String value = node.get(field).asText(null);
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private static String shortMessage(Exception ex) {
+        String msg = ex.getMessage();
+        if (msg == null || msg.isBlank()) {
+            return ex.getClass().getSimpleName();
+        }
+        return msg.length() > 180 ? msg.substring(0, 180) + "…" : msg;
+    }
+
+    public record SendResult(boolean sent, String mode, String detail) {}
+
+    public record ConnectionSnapshot(
+            boolean configured,
+            boolean reachable,
+            String state,
+            String instance,
+            String detail,
+            String phone) {
+
+        public static ConnectionSnapshot unconfigured() {
+            return new ConnectionSnapshot(
+                    false,
+                    false,
+                    "disabled",
+                    null,
+                    "Evolution API não configurada neste ambiente",
+                    null);
+        }
+
+        public boolean connected() {
+            return configured && reachable && state != null && "open".equalsIgnoreCase(state);
+        }
+
+        public String statusLabel() {
+            if (!configured) {
+                return "desconectado";
+            }
+            if (connected()) {
+                return "conectado";
+            }
+            return "desconectado";
+        }
+    }
+
+    public record QrSnapshot(
+            boolean configured,
+            String state,
+            String instance,
+            String qrBase64,
+            String pairingCode,
+            String detail) {
+
+        public static QrSnapshot unconfigured() {
+            return new QrSnapshot(
+                    false,
+                    "disabled",
+                    null,
+                    null,
+                    null,
+                    "Evolution API não configurada neste ambiente");
+        }
+    }
+
+    public static class EvolutionClientException extends RuntimeException {
+        public EvolutionClientException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+}

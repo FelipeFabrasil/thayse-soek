@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:sabrina-conflict-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  h2:
+    console:
+      enabled: false
+
+app:
+  jwt:
+    secret: test-secret-key-at-least-thirty-two-characters
+    expiration-ms: 3600000
+  owner:
+    username: Test Owner
+    email: owner@test.local
+    # Empty so tests that need a ready password set it themselves (seeder won't clear).
+    password: ""
+    invite-code: test-invite-code
+    name: Test Owner
+    dev-username: Felipe Fabrasil
+    dev-name: Felipe Fabrasil
+    dev-email: dev@sabrina-decker.local
+  cors:
+    allowed-origins: http://localhost:5173
+  evolution:
+    enabled: false
+    base-url:
+    api-key:
+    instance:
+  reminders:
+    hours-before: 24
+    check-interval-ms: 3600000
