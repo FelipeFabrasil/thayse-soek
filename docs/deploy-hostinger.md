@@ -136,7 +136,7 @@ Preencha **obrigatoriamente**:
 | `DOMAIN` | `agenda.seudominio.com.br` (já com DNS apontando, ou ajuste depois) |
 | `POSTGRES_PASSWORD` | senha forte só do banco do app |
 | `JWT_SECRET` | `openssl rand -hex 32` |
-| `OWNER_USERNAME` | `Thayse Soek` (usuário de login da dona) |
+| `OWNER_USERNAME` | `thayse` (login só com usuário + senha; sem email) |
 | `DEV_USERNAME` | `Felipe Fabrasil` (segundo admin, seed sem senha). Vazio = não cria |
 | `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” (por username) |
 | `CORS_ALLOWED_ORIGINS` | `https://agenda.seudominio.com.br` |
@@ -144,9 +144,9 @@ Preencha **obrigatoriamente**:
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
 | `EVOLUTION_INSTANCE` | `sabrina-decker` (**não** reutilizar a da Carol) |
 
-**Não** defina `OWNER_PASSWORD` como senha permanente. O seed cria a dona **sem senha**; no primeiro acesso ela usa `OWNER_INVITE_CODE` e escolhe a senha. O mesmo código serve para **Esqueci minha senha** na tela de login (informa o username da conta). Logada, ela pode trocar em **Conta**.
+**Não** defina `OWNER_PASSWORD` em produção. O seed cria a dona **sem senha**; no primeiro acesso ela usa `OWNER_INVITE_CODE` e escolhe a senha. O mesmo código serve para **Esqueci minha senha** (informa o username). Logada, ela pode trocar em **Conta**.
 
-O seed também cria um segundo admin (`DEV_USERNAME`, padrão `Felipe Fabrasil`) **sem senha** e sem alterar a linha da Sabrina. Primeiro acesso: na tela de login, troque o usuário para esse nome → código de convite → criar senha.
+`DEV_USERNAME` vazio por padrão (só a Thayse). Se preencher, o segundo admin também usa o mesmo `OWNER_INVITE_CODE` no 1º acesso.
 
 `EVOLUTION_BASE_URL` e `EVOLUTION_SERVER_URL` já apontam para `http://evolution-api:8081` (rede interna). Não precisa publicar a Evolution na internet.
 
@@ -199,7 +199,7 @@ curl -sS https://SEU_DOMINIO/api/health
 # esperado: {"status":"ok","app":"sabrina-decker"}
 ```
 
-Site: `https://SEU_DOMINIO` → tela de login da dona. No 1º acesso: usuário `Thayse Soek` → código de convite (`OWNER_INVITE_CODE`) → criar senha.
+Site: `https://SEU_DOMINIO` → tela de login da dona. No 1º acesso: usuário `thayse` → código de convite (`OWNER_INVITE_CODE`) → criar senha.
 
 ---
 
@@ -260,7 +260,7 @@ Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` 
 ## 8. Cutover (checklist de go-live)
 
 1. [ ] Stack Hostinger no ar: `https://SEU_DOMINIO/api/health` → ok  
-2. [ ] 1º acesso da dona: `OWNER_USERNAME` (`Thayse Soek`) + `OWNER_INVITE_CODE` → ela cria a senha  
+2. [ ] 1º acesso da dona: `OWNER_USERNAME` (`thayse`) + `OWNER_INVITE_CODE` → ela cria a senha  
 3. [ ] Clientes, serviços e agenda ok  
 4. [ ] WhatsApp pareado; teste de lembrete ok  
 5. [ ] Avisar Sabrina do **endereço** (favoritos / atalho no celular)  

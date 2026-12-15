@@ -30,7 +30,7 @@ class AuthServiceTest {
 
     private static final String OWNER_USERNAME = "Test Owner";
     private static final String DEV_USERNAME = "Felipe Fabrasil";
-    private static final String DEV_EMAIL = "dev@thayse-soek.local";
+    private static final String DEV_PLACEHOLDER_EMAIL = "felipe-fabrasil@users.local";
 
     @Autowired
     private AuthService authService;
@@ -134,7 +134,7 @@ class AuthServiceTest {
         assertThat(dev.getPasswordHash()).isNull();
         assertThat(dev.needsPasswordSetup()).isTrue();
         assertThat(dev.getUsername()).isEqualTo(DEV_USERNAME);
-        assertThat(dev.getEmail()).isEqualToIgnoringCase(DEV_EMAIL);
+        assertThat(dev.getEmail()).isEqualToIgnoringCase(DEV_PLACEHOLDER_EMAIL);
         assertThat(dev.getName()).isNotBlank();
         assertThat(dev.getCreatedAt()).isNotNull();
 
@@ -159,7 +159,7 @@ class AuthServiceTest {
         OwnerUser row = new OwnerUser();
         row.setUsername("Constraint Dup Email");
         row.setName("Constraint Dup Email");
-        row.setEmail(DEV_EMAIL);
+        row.setEmail(DEV_PLACEHOLDER_EMAIL);
         row.setMustChangePassword(true);
         assertThatThrownBy(() -> ownerUserRepository.saveAndFlush(row))
                 .isInstanceOf(DataIntegrityViolationException.class);

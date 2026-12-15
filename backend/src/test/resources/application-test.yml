@@ -18,14 +18,12 @@ app:
     expiration-ms: 3600000
   owner:
     username: Test Owner
-    email: owner@test.local
-    # Empty so tests that need a ready password set it themselves (seeder won't clear).
+    # Empty → invite flow (prod-like). Local password seed covered in OwnerSeedPasswordTest.
     password: ""
     invite-code: test-invite-code
     name: Test Owner
     dev-username: Felipe Fabrasil
     dev-name: Felipe Fabrasil
-    dev-email: dev@thayse-soek.local
   cors:
     allowed-origins: http://localhost:5173
   evolution:

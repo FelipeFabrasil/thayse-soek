@@ -6,6 +6,7 @@ import com.sabrinadecker.scheduling.repository.OwnerUserRepository;
 import com.sabrinadecker.scheduling.repository.ServiceOfferingRepository;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -34,11 +35,18 @@ public class DataSeeder implements CommandLineRunner {
     @Value("${app.owner.username}")
     private String ownerUsername;
 
-    /** Legacy lookup only — used to find rows created before username login. */
+    /**
+     * Optional legacy lookup only (old rows keyed by email). Not used for login.
+     * Schema still requires a unique non-null email column — filled with a placeholder.
+     */
     @Value("${app.owner.email:}")
     private String ownerEmail;
 
-    /** Legacy bootstrap only — first access uses invite code, not this password. */
+    /**
+     * Local/dev only: when set, the owner is seeded with a bcrypt hash of this value so you can
+     * log in with username+password. Leave empty in production — first access uses
+     * {@code OWNER_INVITE_CODE}.
+     */
     @Value("${app.owner.password:}")
     private String ownerPassword;
 
@@ -51,10 +59,6 @@ public class DataSeeder implements CommandLineRunner {
 
     @Value("${app.owner.dev-name:}")
     private String devName;
-
-    /** Placeholder unique email for volumes where {@code owner_users.email} is NOT NULL. */
-    @Value("${app.owner.dev-email:dev@thayse-soek.local}")
-    private String devEmail;
 
     public DataSeeder(
             OwnerUserRepository ownerUserRepository,
@@ -80,9 +84,9 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Owner (Thayse) — login by username ({@code OWNER_USERNAME}); first access uses
-     * {@code OWNER_INVITE_CODE}. Existing rows that still have the legacy seed password are moved
-     * to invite setup. Rows that only have a legacy e-mail get the username filled in.
+     * Owner login is username + password only. Email is a schema placeholder (NOT NULL UNIQUE),
+     * never a login field. With {@code OWNER_PASSWORD} set (local), seeds a hashed password;
+     * otherwise first access uses {@code OWNER_INVITE_CODE}.
      */
     private void seedOwner() {
         String username = normalizeUsername(ownerUsername);
@@ -115,17 +119,16 @@ public class DataSeeder implements CommandLineRunner {
                 changed = true;
                 log.info("Owner name updated to: {}", ownerName);
             }
-            // Legacy seed password → first-access invite setup (owner creates her own).
-            if (owner.getPasswordHash() != null
-                    && ownerPassword != null
-                    && !ownerPassword.isBlank()
-                    && passwordEncoder.matches(ownerPassword, owner.getPasswordHash())) {
-                owner.setPasswordHash(null);
-                owner.setMustChangePassword(true);
+            if (owner.getEmail() == null || owner.getEmail().isBlank()) {
+                owner.setEmail(uniquePlaceholderEmail(username, owner.getId()));
                 changed = true;
-                log.info(
-                        "Seed password removed; {} must create a password with OWNER_INVITE_CODE",
-                        username);
+            }
+            // Local only: apply OWNER_PASSWORD when the row still needs first-access setup.
+            if (owner.needsPasswordSetup() && hasLocalSeedPassword()) {
+                owner.setPasswordHash(passwordEncoder.encode(ownerPassword));
+                owner.setMustChangePassword(false);
+                changed = true;
+                log.info("Owner local test password applied (hashed) for {}", username);
             }
             if (changed) {
                 ownerUserRepository.save(owner);
@@ -135,18 +138,25 @@ public class DataSeeder implements CommandLineRunner {
 
         OwnerUser owner = new OwnerUser();
         owner.setUsername(username);
-        owner.setEmail(resolveOwnerEmail());
+        owner.setEmail(uniquePlaceholderEmail(username, null));
         owner.setName(ownerName);
-        owner.setPasswordHash(null);
-        owner.setMustChangePassword(true);
-        ownerUserRepository.save(owner);
-        log.info(
-                "Owner account seeded without password (first access with invite): {}", username);
+        if (hasLocalSeedPassword()) {
+            owner.setPasswordHash(passwordEncoder.encode(ownerPassword));
+            owner.setMustChangePassword(false);
+            ownerUserRepository.save(owner);
+            log.info("Owner account seeded with local test password (hashed): {}", username);
+        } else {
+            owner.setPasswordHash(null);
+            owner.setMustChangePassword(true);
+            ownerUserRepository.save(owner);
+            log.info(
+                    "Owner account seeded without password (first access with invite): {}", username);
+        }
     }
 
     /**
-     * Extra admin for the developer to reproduce issues without using the owner's row.
-     * Idempotent: never updates password_hash / must_change_password of an existing user.
+     * Extra admin for the developer. Idempotent: never updates password_hash /
+     * must_change_password of an existing user. Blank {@code DEV_USERNAME} skips.
      */
     private void seedDevOwner() {
         String username = normalizeUsername(devUsername);
@@ -160,15 +170,7 @@ public class DataSeeder implements CommandLineRunner {
             return;
         }
 
-        String email = normalizeEmail(devEmail);
-        if (email.isBlank()) {
-            email = "dev@thayse-soek.local";
-        }
-        String ownerMail = normalizeEmail(ownerEmail);
-        if (!ownerMail.isBlank() && email.equalsIgnoreCase(ownerMail)) {
-            log.error("DEV_EMAIL equals OWNER_EMAIL; skipping extra admin seed");
-            return;
-        }
+        String email = placeholderEmail(username);
 
         Optional<OwnerUser> existing = ownerUserRepository.findByUsernameIgnoreCase(username);
         if (existing.isPresent()) {
@@ -182,19 +184,9 @@ public class DataSeeder implements CommandLineRunner {
                 log.info("Dev owner name updated to: {}", displayName);
             }
             if (user.getEmail() == null || user.getEmail().isBlank()) {
-                if (ownerUserRepository.existsByEmailIgnoreCase(email)
-                        && ownerUserRepository
-                                .findByEmailIgnoreCase(email)
-                                .map(found -> !found.getId().equals(user.getId()))
-                                .orElse(false)) {
-                    log.error(
-                            "DEV_EMAIL {} already used by another owner; leaving {} without overwrite",
-                            email,
-                            username);
-                } else {
-                    user.setEmail(email);
-                    changed = true;
-                }
+                String placeholder = uniquePlaceholderEmail(username, user.getId());
+                user.setEmail(placeholder);
+                changed = true;
             }
             if (changed) {
                 ownerUserRepository.save(user);
@@ -204,7 +196,7 @@ public class DataSeeder implements CommandLineRunner {
 
         if (ownerUserRepository.existsByEmailIgnoreCase(email)) {
             log.error(
-                    "DEV_EMAIL {} already used by another owner_users row; skipping extra admin seed",
+                    "Placeholder email {} already used by another owner_users row; skipping extra admin seed",
                     email);
             return;
         }
@@ -220,12 +212,38 @@ public class DataSeeder implements CommandLineRunner {
                 "Dev owner seeded without password (first access with invite): {}", username);
     }
 
-    private String resolveOwnerEmail() {
-        String email = normalizeEmail(ownerEmail);
-        if (!email.isBlank()) {
-            return email;
+    private boolean hasLocalSeedPassword() {
+        return ownerPassword != null && !ownerPassword.isBlank();
+    }
+
+    /**
+     * Synthetic unique value for the legacy NOT NULL UNIQUE email column. Not a mailbox and not
+     * used for authentication.
+     */
+    private String uniquePlaceholderEmail(String username, Long existingId) {
+        String base = placeholderEmail(username);
+        if (!ownerUserRepository.existsByEmailIgnoreCase(base)) {
+            return base;
         }
-        return "owner@thayse-soek.local";
+        Optional<OwnerUser> holder = ownerUserRepository.findByEmailIgnoreCase(base);
+        if (holder.isPresent()
+                && existingId != null
+                && holder.get().getId().equals(existingId)) {
+            return base;
+        }
+        String suffix = existingId != null ? String.valueOf(existingId) : "x";
+        return placeholderEmail(username + "-" + suffix);
+    }
+
+    static String placeholderEmail(String username) {
+        String slug = normalizeUsername(username)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (slug.isBlank()) {
+            slug = "owner";
+        }
+        return slug + "@users.local";
     }
 
     private static String normalizeUsername(String username) {
@@ -243,7 +261,6 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedServices() {
-        // Official Sabrina Decker price table (tabela de valores).
         List<SeedService> defaults = List.of(
                 new SeedService("Mão e Pé", "Manicure e pedicure", 90, "73.00"),
                 new SeedService("Mão", "Manicure", 45, "35.00"),

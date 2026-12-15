@@ -7,7 +7,7 @@ MVP de agendamento para **Thayse Soek** (Lash Designer), baseado no fluxo da age
 - **Persistência:** H2 em arquivo por padrão; profile `postgres` pronto
 - **WhatsApp:** integração Evolution API (env-driven; stub quando desligada)
 
-Login é **somente da dona**. Clientes não autenticam no sistema.
+Login é **somente da dona**, com **usuário + senha** (sem email). Clientes não autenticam no sistema.
 
 ## Estrutura
 
@@ -37,20 +37,27 @@ Arquivos: `docker-compose.prod.yml`, `.env.production.example`, `deploy/Caddyfil
 
 ```bash
 cd backend
-cp .env.example .env   # opcional — variáveis também podem ir no shell
+cp .env.example .env   # inclui senha de teste local — não use em produção
 mvn spring-boot:run
 ```
 
 API em `http://localhost:8080`.
 
-Primeiro acesso (seed sem senha fixa):
+#### Login local (teste)
+
+Com `backend/.env` a partir do `.env.example`, o seed grava a senha **com hash bcrypt** (nunca texto puro no banco):
 
 | Campo | Valor |
 |-------|-------|
-| Usuário | `Thayse Soek` (`OWNER_USERNAME`) ou `Felipe Fabrasil` (`DEV_USERNAME`) |
-| Código de convite | `OWNER_INVITE_CODE` (ex. local: `thayse-primeira-senha`; em produção use `openssl rand -hex 16`) |
+| Usuário | `thayse` |
+| Senha | `thayse-teste-local` (**somente teste local** — trocar em produção) |
+| Nome | Thayse Soek |
 
-**Senha:** o seed **não** grava senha permanente. No 1º acesso (ou em **Esqueci minha senha**), informe o username + `OWNER_INVITE_CODE` e escolha a senha. `OWNER_PASSWORD` é só legado (migração de hash antigo) — deixe vazio e **nunca** commit uma senha real. Logada, **Conta → Alterar senha**.
+Frontend: `cd frontend && npm install && npm run dev` → `http://localhost:5173` → usuário `thayse` + senha acima.
+
+#### Produção / primeiro acesso real
+
+Deixe `OWNER_PASSWORD` **vazio**. O seed cria a dona sem senha; ela usa `OWNER_INVITE_CODE` (gere com `openssl rand -hex 16`) no 1º acesso ou em **Esqueci minha senha** e escolhe a própria senha. Nunca faça commit de senha real.
 
 Serviços seedados (tabela de valores oficial):
 
@@ -83,14 +90,11 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | Variável | Descrição | Default |
 |----------|-----------|---------|
 | `SERVER_PORT` | Porta HTTP | `8080` |
-| `OWNER_USERNAME` | Usuário de login da dona (seed) | `Thayse Soek` |
-| `OWNER_INVITE_CODE` | Código do 1º acesso / redefinição (por username) | `thayse-primeira-senha` (só exemplo local) |
-| `OWNER_NAME` | Nome exibido da dona | `Thayse Soek` |
-| `DEV_USERNAME` | Segundo admin (desenvolvedor); vazio = não cria | `Felipe Fabrasil` |
-| `DEV_NAME` | Nome exibido do segundo admin | `Felipe Fabrasil` |
-| `DEV_EMAIL` | Placeholder unique (`owner_users.email` é NOT NULL) | `dev@thayse-soek.local` |
-| `OWNER_EMAIL` | Legado (só achar contas antigas sem username) | vazio |
-| `OWNER_PASSWORD` | Legado (só migra senha seed antiga); **não** use como senha | vazio |
+| `OWNER_USERNAME` | Usuário de login (sem email) | `thayse` |
+| `OWNER_NAME` | Nome exibido | `Thayse Soek` |
+| `OWNER_PASSWORD` | **Só local:** senha de teste (hashed no seed). Vazio em produção | `thayse-teste-local` no `.env.example` |
+| `OWNER_INVITE_CODE` | 1º acesso / reset quando não há senha seed | exemplo local; forte em prod |
+| `DEV_USERNAME` | Segundo admin opcional; vazio = só a Thayse | vazio |
 | `JWT_SECRET` | Segredo HMAC JWT (≥32 chars) | valor de exemplo |
 | `JWT_EXPIRATION_MS` | Validade do token | `86400000` |
 | `CORS_ALLOWED_ORIGINS` | Origins permitidas | `http://localhost:5173,...` |

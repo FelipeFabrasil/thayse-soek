@@ -27,20 +27,16 @@ app:
     secret: ${JWT_SECRET:change-me-to-a-long-random-secret-key-at-least-32-chars}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   owner:
-    username: ${OWNER_USERNAME:Thayse Soek}
-    # Legacy — only used to find rows seeded before username login.
+    username: ${OWNER_USERNAME:thayse}
+    # Legacy lookup only (old rows). Not used for login — email is a schema placeholder.
     email: ${OWNER_EMAIL:}
-    # Legacy bootstrap only — first access uses invite code (OWNER_INVITE_CODE), not this password.
-    # Leave empty in new installs; set only to migrate an old hardcoded seed hash.
+    # Local/dev ONLY: bcrypt-hashed into owner_users. Leave empty in production (invite flow).
     password: ${OWNER_PASSWORD:}
     invite-code: ${OWNER_INVITE_CODE:thayse-primeira-senha}
     name: ${OWNER_NAME:Thayse Soek}
-    # Optional second admin (developer). Empty DEV_USERNAME skips the seed.
-    # First access uses the same OWNER_INVITE_CODE; never stores a password here.
-    dev-username: ${DEV_USERNAME:Felipe Fabrasil}
-    dev-name: ${DEV_NAME:Felipe Fabrasil}
-    # Placeholder only (unique vs OWNER_EMAIL). Not a real mailbox; never a password.
-    dev-email: ${DEV_EMAIL:dev@thayse-soek.local}
+    # Optional second admin. Empty = only the owner (Thayse).
+    dev-username: ${DEV_USERNAME:}
+    dev-name: ${DEV_NAME:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://*.trycloudflare.com}
   evolution:

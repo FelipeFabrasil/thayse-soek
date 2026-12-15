@@ -99,7 +99,7 @@ const server = http.createServer((req, res) => {
   if (url === '/api/auth/login' && req.method === 'POST') {
     return json(res, 200, {
       token: 'mock-token',
-      username: 'Thayse Soek',
+      username: 'thayse',
       name: 'Thayse Soek',
     })
   }

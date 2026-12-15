@@ -6,7 +6,7 @@ import { Alert, Button, Field } from '../components/ui'
 import { useAuth } from '../AuthContext'
 import { safeNextPath } from '../lib/authRedirect'
 
-const DEFAULT_USERNAME = 'Thayse Soek'
+const DEFAULT_USERNAME = 'thayse'
 
 export default function LoginPage() {
   const { isAuthenticated, login, setupPassword, resetPassword, checkPasswordStatus } = useAuth()

@@ -17,7 +17,7 @@ public class OwnerUser {
     private Long id;
 
     /**
-     * Login username (e.g. "Thayse Soek"). Unique ignore-case via repository lookup.
+     * Login username (e.g. "thayse"). Unique ignore-case via repository lookup.
      * Nullable in the schema so {@code ddl-auto: update} can add the column on existing volumes;
      * the seeder always fills it.
      */
@@ -25,8 +25,9 @@ public class OwnerUser {
     private String username;
 
     /**
-     * Legacy contact/login field. Production volumes created this {@code NOT NULL UNIQUE};
-     * Hibernate {@code ddl-auto: update} does not drop that constraint. Seed always fills it.
+     * Schema placeholder only — not used for login (username + password). Kept {@code NOT NULL
+     * UNIQUE} for existing volumes; Hibernate {@code ddl-auto: update} does not drop that
+     * constraint. Seed fills a synthetic {@code *@users.local} value.
      */
     @Column(nullable = false, unique = true, length = 180)
     private String email;
