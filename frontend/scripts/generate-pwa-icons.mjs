@@ -21,8 +21,8 @@ const ICON_VERSION = '3'
 
 const markPath = join(publicDir, 'thayse-soek-mark.png')
 
-// Soft blush canvas (keeps existing app palette; iOS apple-touch needs opaque).
-const BG = { r: 253, g: 242, b: 247, alpha: 1 }
+// Soft blush canvas from logo palette (iOS apple-touch needs opaque).
+const BG = { r: 255, g: 247, b: 248, alpha: 1 }
 
 function circleMask(size) {
   const r = size / 2

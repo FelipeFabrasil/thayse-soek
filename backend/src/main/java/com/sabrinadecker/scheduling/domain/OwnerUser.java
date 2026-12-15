@@ -17,7 +17,7 @@ public class OwnerUser {
     private Long id;
 
     /**
-     * Login username (e.g. "Sabrina Decker"). Unique ignore-case via repository lookup.
+     * Login username (e.g. "Thayse Soek"). Unique ignore-case via repository lookup.
      * Nullable in the schema so {@code ddl-auto: update} can add the column on existing volumes;
      * the seeder always fills it.
      */

@@ -33,7 +33,7 @@ const tinyPng =
         <rect x="200" y="200" width="12" height="12"/><rect x="72" y="112" width="12" height="12"/>
         <rect x="48" y="96" width="12" height="12"/><rect x="24" y="120" width="12" height="12"/>
       </g>
-      <text x="120" y="128" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#be4a6e">MOCK QR</text>
+      <text x="120" y="128" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#c45d66">MOCK QR</text>
     </svg>`,
   )
 
@@ -99,8 +99,8 @@ const server = http.createServer((req, res) => {
   if (url === '/api/auth/login' && req.method === 'POST') {
     return json(res, 200, {
       token: 'mock-token',
-      username: 'Sabrina Decker',
-      name: 'Sabrina Decker',
+      username: 'Thayse Soek',
+      name: 'Thayse Soek',
     })
   }
 

@@ -1,20 +1,22 @@
 :root {
   color-scheme: light;
-  /* Soft pink / elegant rose brand palette (unchanged until Thayse palette pass) */
-  --bg: #fdf2f7;
-  --panel: #fff8fb;
-  --ink: #5a2a3a;
-  --muted: #8a5a6a;
-  --line: #f0c9d6;
-  --accent: #be4a6e;
-  --accent-deep: #a63d5c;
-  --accent-soft: #f9d4e2;
-  --sage: #7a5563;
-  --sage-soft: #f7e8ef;
-  --cream: #fceaf2;
+  /* Thayse Soek · logo pink (#f4acac–#f8a8ac) + black + blush/white */
+  --bg: #fff7f8;
+  --panel: #ffffff;
+  --ink: #1a1a1a;
+  --muted: #5c5556;
+  --line: #f0c8ca;
+  /* Interactive accent: darkened logo pink for contrast on white (icons, links, outlines) */
+  --accent: #c45d66;
+  --accent-deep: #a84c54;
+  --accent-soft: #fce8ea;
+  --sage: #5c5556;
+  --sage-soft: #f7eef0;
+  --cream: #fff5f6;
   --danger: #b42318;
-  --blush: #f0b8cb;
-  --mauve-mist: #f8e4ee;
+  --blush: #f4acac;
+  --blush-soft: #f8a8ac;
+  --mauve-mist: #fdf0f1;
   --ok: #2f6b4f;
   --shadow: 0 24px 60px -28px color-mix(in srgb, var(--ink) 22%, transparent);
   --radius: 16px;
@@ -384,12 +386,13 @@ a {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: #fff;
+  /* Logo pink fill + near-black text for WCAG contrast */
+  background: var(--blush);
+  color: var(--ink);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-deep);
+  background: var(--blush-soft);
 }
 
 .btn-secondary {

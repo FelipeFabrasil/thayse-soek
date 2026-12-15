@@ -53,7 +53,7 @@ public class DataSeeder implements CommandLineRunner {
     private String devName;
 
     /** Placeholder unique email for volumes where {@code owner_users.email} is NOT NULL. */
-    @Value("${app.owner.dev-email:dev@sabrina-decker.local}")
+    @Value("${app.owner.dev-email:dev@thayse-soek.local}")
     private String devEmail;
 
     public DataSeeder(
@@ -80,7 +80,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Sabrina — login by username ({@code OWNER_USERNAME}); first access uses
+     * Owner (Thayse) — login by username ({@code OWNER_USERNAME}); first access uses
      * {@code OWNER_INVITE_CODE}. Existing rows that still have the legacy seed password are moved
      * to invite setup. Rows that only have a legacy e-mail get the username filled in.
      */
@@ -145,7 +145,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Extra admin for the developer to reproduce issues without using Sabrina's row.
+     * Extra admin for the developer to reproduce issues without using the owner's row.
      * Idempotent: never updates password_hash / must_change_password of an existing user.
      */
     private void seedDevOwner() {
@@ -162,7 +162,7 @@ public class DataSeeder implements CommandLineRunner {
 
         String email = normalizeEmail(devEmail);
         if (email.isBlank()) {
-            email = "dev@sabrina-decker.local";
+            email = "dev@thayse-soek.local";
         }
         String ownerMail = normalizeEmail(ownerEmail);
         if (!ownerMail.isBlank() && email.equalsIgnoreCase(ownerMail)) {
@@ -225,7 +225,7 @@ public class DataSeeder implements CommandLineRunner {
         if (!email.isBlank()) {
             return email;
         }
-        return "owner@sabrina-decker.local";
+        return "owner@thayse-soek.local";
     }
 
     private static String normalizeUsername(String username) {

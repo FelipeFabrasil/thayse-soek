@@ -136,7 +136,7 @@ Preencha **obrigatoriamente**:
 | `DOMAIN` | `agenda.seudominio.com.br` (já com DNS apontando, ou ajuste depois) |
 | `POSTGRES_PASSWORD` | senha forte só do banco do app |
 | `JWT_SECRET` | `openssl rand -hex 32` |
-| `OWNER_USERNAME` | `Sabrina Decker` (usuário de login da dona) |
+| `OWNER_USERNAME` | `Thayse Soek` (usuário de login da dona) |
 | `DEV_USERNAME` | `Felipe Fabrasil` (segundo admin, seed sem senha). Vazio = não cria |
 | `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” (por username) |
 | `CORS_ALLOWED_ORIGINS` | `https://agenda.seudominio.com.br` |
@@ -199,7 +199,7 @@ curl -sS https://SEU_DOMINIO/api/health
 # esperado: {"status":"ok","app":"sabrina-decker"}
 ```
 
-Site: `https://SEU_DOMINIO` → tela de login da dona. No 1º acesso: usuário `Sabrina Decker` → código de convite → criar senha.
+Site: `https://SEU_DOMINIO` → tela de login da dona. No 1º acesso: usuário `Thayse Soek` → código de convite (`OWNER_INVITE_CODE`) → criar senha.
 
 ---
 
@@ -260,7 +260,7 @@ Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` 
 ## 8. Cutover (checklist de go-live)
 
 1. [ ] Stack Hostinger no ar: `https://SEU_DOMINIO/api/health` → ok  
-2. [ ] 1º acesso da dona: `OWNER_USERNAME` (`Sabrina Decker`) + `OWNER_INVITE_CODE` → ela cria a senha  
+2. [ ] 1º acesso da dona: `OWNER_USERNAME` (`Thayse Soek`) + `OWNER_INVITE_CODE` → ela cria a senha  
 3. [ ] Clientes, serviços e agenda ok  
 4. [ ] WhatsApp pareado; teste de lembrete ok  
 5. [ ] Avisar Sabrina do **endereço** (favoritos / atalho no celular)  
@@ -332,14 +332,14 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
 docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U sabrina -d sabrina_decker -v ON_ERROR_STOP=1 -c \
   "INSERT INTO owner_users (username, name, email, password_hash, must_change_password, created_at)
-   SELECT 'Felipe Fabrasil', 'Felipe Fabrasil', 'dev@sabrina-decker.local', NULL, TRUE, NOW()
+   SELECT 'Felipe Fabrasil', 'Felipe Fabrasil', 'dev@thayse-soek.local', NULL, TRUE, NOW()
     WHERE NOT EXISTS (
       SELECT 1 FROM owner_users
        WHERE lower(username) = lower('Felipe Fabrasil')
     )
     AND NOT EXISTS (
       SELECT 1 FROM owner_users
-       WHERE lower(email) = lower('dev@sabrina-decker.local')
+       WHERE lower(email) = lower('dev@thayse-soek.local')
     );"
 
 # backup rápido do Postgres do app

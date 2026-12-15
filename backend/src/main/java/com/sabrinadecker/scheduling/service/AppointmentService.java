@@ -388,7 +388,7 @@ public class AppointmentService {
         LocalDateTime startsAt = appointment.getStartsAt();
         return "Olá "
                 + appointment.getClient().getName()
-                + "! Lembrete do seu horário com Sabrina Decker: "
+                + "! Lembrete do seu horário com Thayse Soek: "
                 + appointment.getService().getName()
                 + " em "
                 + startsAt.format(DISPLAY)
@@ -400,7 +400,7 @@ public class AppointmentService {
         StringBuilder sb = new StringBuilder();
         sb.append("Olá ")
                 .append(clientName)
-                .append("! Seus horários com Sabrina Decker foram confirmados:\n\n");
+                .append("! Seus horários com Thayse Soek foram confirmados:\n\n");
         for (AppointmentResponse appointment : appointments) {
             sb.append("• ")
                     .append(appointment.startsAt().format(DISPLAY))

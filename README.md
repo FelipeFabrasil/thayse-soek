@@ -1,6 +1,6 @@
-# Sabrina Decker — Agenda
+# Thayse Soek — Agenda
 
-MVP de agendamento para manicure / nail designer **Sabrina Decker**.
+MVP de agendamento para **Thayse Soek** (Lash Designer), baseado no fluxo da agenda admin.
 
 - **Backend:** Java 21 + Spring Boot 3 (REST, JPA, Security JWT)
 - **Frontend:** React + Vite (área admin da dona)
@@ -47,10 +47,10 @@ Primeiro acesso (seed sem senha fixa):
 
 | Campo | Valor |
 |-------|-------|
-| Usuário | `Sabrina Decker` (`OWNER_USERNAME`) ou `Felipe Fabrasil` (`DEV_USERNAME`) |
-| Código de convite | `sabrina-primeira-senha` (`OWNER_INVITE_CODE`) |
+| Usuário | `Thayse Soek` (`OWNER_USERNAME`) ou `Felipe Fabrasil` (`DEV_USERNAME`) |
+| Código de convite | `OWNER_INVITE_CODE` (ex. local: `thayse-primeira-senha`; em produção use `openssl rand -hex 16`) |
 
-No primeiro login cada usuário informa **o próprio username** e cria a senha com o código de convite. Reset (**Esqueci minha senha**) também é por usuário: o convite só redefine a conta cujo nome foi informado. Logado, **Conta → Alterar senha**.
+**Senha:** o seed **não** grava senha permanente. No 1º acesso (ou em **Esqueci minha senha**), informe o username + `OWNER_INVITE_CODE` e escolha a senha. `OWNER_PASSWORD` é só legado (migração de hash antigo) — deixe vazio e **nunca** commit uma senha real. Logada, **Conta → Alterar senha**.
 
 Serviços seedados (tabela de valores oficial):
 
@@ -83,14 +83,14 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | Variável | Descrição | Default |
 |----------|-----------|---------|
 | `SERVER_PORT` | Porta HTTP | `8080` |
-| `OWNER_USERNAME` | Usuário de login da dona (seed) | `Sabrina Decker` |
-| `OWNER_INVITE_CODE` | Código do 1º acesso / redefinição (por username) | `sabrina-primeira-senha` |
-| `OWNER_NAME` | Nome exibido da dona | `Sabrina Decker` |
+| `OWNER_USERNAME` | Usuário de login da dona (seed) | `Thayse Soek` |
+| `OWNER_INVITE_CODE` | Código do 1º acesso / redefinição (por username) | `thayse-primeira-senha` (só exemplo local) |
+| `OWNER_NAME` | Nome exibido da dona | `Thayse Soek` |
 | `DEV_USERNAME` | Segundo admin (desenvolvedor); vazio = não cria | `Felipe Fabrasil` |
 | `DEV_NAME` | Nome exibido do segundo admin | `Felipe Fabrasil` |
-| `DEV_EMAIL` | Placeholder unique (`owner_users.email` é NOT NULL) | `dev@sabrina-decker.local` |
+| `DEV_EMAIL` | Placeholder unique (`owner_users.email` é NOT NULL) | `dev@thayse-soek.local` |
 | `OWNER_EMAIL` | Legado (só achar contas antigas sem username) | vazio |
-| `OWNER_PASSWORD` | Legado (só migra senha seed antiga) | `sabrina123` (dev) |
+| `OWNER_PASSWORD` | Legado (só migra senha seed antiga); **não** use como senha | vazio |
 | `JWT_SECRET` | Segredo HMAC JWT (≥32 chars) | valor de exemplo |
 | `JWT_EXPIRATION_MS` | Validade do token | `86400000` |
 | `CORS_ALLOWED_ORIGINS` | Origins permitidas | `http://localhost:5173,...` |

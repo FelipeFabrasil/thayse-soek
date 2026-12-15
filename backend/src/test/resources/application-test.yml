@@ -25,7 +25,7 @@ app:
     name: Test Owner
     dev-username: Felipe Fabrasil
     dev-name: Felipe Fabrasil
-    dev-email: dev@sabrina-decker.local
+    dev-email: dev@thayse-soek.local
   cors:
     allowed-origins: http://localhost:5173
   evolution:

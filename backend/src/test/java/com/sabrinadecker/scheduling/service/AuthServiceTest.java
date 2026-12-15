@@ -30,7 +30,7 @@ class AuthServiceTest {
 
     private static final String OWNER_USERNAME = "Test Owner";
     private static final String DEV_USERNAME = "Felipe Fabrasil";
-    private static final String DEV_EMAIL = "dev@sabrina-decker.local";
+    private static final String DEV_EMAIL = "dev@thayse-soek.local";
 
     @Autowired
     private AuthService authService;

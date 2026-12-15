@@ -31,10 +31,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PriceCatalogPdfService {
 
-    private static final Color INK = new Color(0x5b, 0x2c, 0x2c);
-    private static final Color ACCENT = new Color(0xc4, 0x8e, 0x82);
-    private static final Color BLUSH = new Color(0xf5, 0xe0, 0xdb);
-    private static final Color MUTED = new Color(0x8a, 0x6a, 0x66);
+    private static final Color INK = new Color(0x1a, 0x1a, 0x1a);
+    private static final Color ACCENT = new Color(0xf4, 0xac, 0xac);
+    private static final Color BLUSH = new Color(0xfc, 0xe8, 0xea);
+    private static final Color MUTED = new Color(0x5c, 0x55, 0x56);
     private static final String LOGO_PATH = "brand/sabrina-decker-logo.jpg";
     private static final NumberFormat BRL =
             NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
@@ -93,9 +93,9 @@ public class PriceCatalogPdfService {
 
         Font brandFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, INK);
         Font roleFont = FontFactory.getFont(FontFactory.HELVETICA, 9, MUTED);
-        Paragraph brand = new Paragraph("Sabrina Decker", brandFont);
+        Paragraph brand = new Paragraph("Thayse Soek", brandFont);
         brand.setSpacingAfter(2);
-        Paragraph role = new Paragraph("Nail Designer", roleFont);
+        Paragraph role = new Paragraph("Lash Designer", roleFont);
         textCell.addElement(brand);
         textCell.addElement(role);
         header.addCell(textCell);
