@@ -8,7 +8,8 @@ const LOGO_MARK = '/thayse-soek-mark.png'
 const sizes = {
   header: { width: 44, height: 44, className: 'brand-avatar', src: LOGO_MARK },
   home: { width: 72, height: 72, className: 'brand-avatar home', src: LOGO_MARK },
-  login: { width: 320, height: 120, className: 'brand-avatar login', src: LOGO_FULL },
+  // Full wordmark is 944×352 — keep native ratio; dark frame CSS handles contrast on light login.
+  login: { width: 944, height: 352, className: 'brand-avatar login', src: LOGO_FULL },
 }
 
 export function BrandMark({ href = '/', size = 'header', className = '' }) {
@@ -20,16 +21,24 @@ export function BrandMark({ href = '/', size = 'header', className = '' }) {
       className={dims.className}
       width={dims.width}
       height={dims.height}
+      decoding="async"
     />
   )
 
+  const wrapped =
+    size === 'login' ? (
+      <span className="login-brand-frame">{img}</span>
+    ) : (
+      img
+    )
+
   if (href === null) {
-    return <span className={className}>{img}</span>
+    return <span className={className}>{wrapped}</span>
   }
 
   return (
     <Link to={href} className={`brand-link ${className}`.trim()}>
-      {img}
+      {wrapped}
     </Link>
   )
 }
