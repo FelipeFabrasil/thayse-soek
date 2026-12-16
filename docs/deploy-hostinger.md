@@ -331,7 +331,7 @@ docker run --rm --network thayse-net curlimages/curl:8.5.0 \
   -d "{\"instanceName\":\"${INSTANCE}\",\"qrcode\":false,\"integration\":\"WHATSAPP-BAILEYS\",\"number\":\"55DDDNUMERO\"}"
 ```
 
-### 7.4 Lembretes automáticos (~24h)
+### 7.5 Lembretes automáticos (~24h)
 
 Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` na janela `REMINDER_HOURS_BEFORE` (padrão **24h**), sem duplicar (`reminderSentAt`).
 
