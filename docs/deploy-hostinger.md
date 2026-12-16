@@ -32,19 +32,18 @@ Se comprou só shared hosting, faça upgrade / troque para **VPS** antes de segu
 ## Visão da stack na VPS
 
 ```
-Internet → Caddy Thayse :8443 (HTTPS)  /  :8080 (HTTP → redirect)
+Internet → nginx host :443 (HTTPS, Let’s Encrypt / sslip)
+              ↓  proxy → 127.0.0.1:8090
+         nginx container (Vite + /api → Spring)
               ↓
-         nginx :80  (arquivos Vite + proxy /api → Spring)
-              ↓
-         Spring (interno) → Postgres do app
-                          → Evolution :8081 → WhatsApp
+         Spring → Postgres / Evolution
 ```
 
-Portas **públicas da Thayse**: `8080` e `8443` (a Sabrina já usa `80`/`443` na mesma VPS).  
-Também: `22` (SSH). Postgres, Redis e Evolution **não** ficam expostos na internet.
+Go-live: **nginx no host** termina TLS e encaminha para o `web` em `127.0.0.1:8090`.  
+URL: **https://thayse-soek.187-4-209-52.sslip.io** (sem porta).  
+`CORS_ALLOWED_ORIGINS` deve ser exatamente essa origem (**sem** `:8443`). Origin errada → **403** no browser (Spring CORS); wget interno sem Origin → 400.
 
-URL: **https://thayse-soek.187-4-209-52.sslip.io:8443**  
-Certificado: `tls internal` (aviso no browser na 1ª visita — Let's Encrypt exige 80/443 livres).
+Alternativa: Caddy do compose em 8080/8443 (certificado interno).
 
 Login é **somente da dona** (Thayse). Clientes não autenticam no sistema.
 
@@ -145,7 +144,7 @@ Preencha **obrigatoriamente**:
 | `OWNER_USERNAME` | `thayse` (login só com usuário + senha; sem email) |
 | `DEV_USERNAME` | opcional (segundo admin). Vazio = não cria |
 | `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” |
-| `CORS_ALLOWED_ORIGINS` | `https://thayse-soek.187-4-209-52.sslip.io:8443` (com porta) |
+| `CORS_ALLOWED_ORIGINS` | `https://thayse-soek.187-4-209-52.sslip.io` (sem porta se HTTPS na 443) |
 | `EVOLUTION_API_KEY` | `openssl rand -hex 32` |
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
 | `EVOLUTION_INSTANCE` | `thayse-soek` (**instância dedicada**) |
@@ -170,9 +169,9 @@ VPS IPv4: **`187.4.209.52`**.
 Confirme no `.env`:
 
 - `DOMAIN=thayse-soek.187-4-209-52.sslip.io`
-- `CORS_ALLOWED_ORIGINS=https://thayse-soek.187-4-209-52.sslip.io:8443`
+- `CORS_ALLOWED_ORIGINS=https://thayse-soek.187-4-209-52.sslip.io`
 
-URL pública: **https://thayse-soek.187-4-209-52.sslip.io:8443**
+URL pública: **https://thayse-soek.187-4-209-52.sslip.io**
 
 ### Opção alternativa: domínio próprio
 
@@ -193,37 +192,39 @@ O Caddy só emite o certificado Let’s Encrypt se o DNS já apontar para a VPS 
 
 ## 6. Subir a stack
 
-### 6.1 Go-live (Caddy próprio da Thayse em 8080/8443)
-
-Na raiz do repo (`/opt/thayse-soek`). **Não** use o override `behind-sabrina` — a Thayse tem Caddy separado.
+### 6.1 Go-live (nginx host → `127.0.0.1:8090`)
 
 ```bash
-# se tentou o override antes, pare e suba só o compose prod:
-docker compose -f docker-compose.prod.yml -f docker-compose.behind-sabrina.yml --env-file .env down 2>/dev/null || true
-
-ufw allow 8080/tcp
-ufw allow 8443/tcp
-
 cd /opt/thayse-soek
-# garanta CORS com :8443 no .env
+# CORS = Origin do browser (HTTPS 443 → SEM :porta)
+sed -i 's|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=https://thayse-soek.187-4-209-52.sslip.io|' .env
 grep CORS_ALLOWED_ORIGINS .env
 
+# publique o web só em localhost:8090 (ajuste o compose ou):
 docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+docker compose -f docker-compose.prod.yml port web 80 2>/dev/null || true
+# se ainda não mapeou 8090:
+docker update --help >/dev/null
+# preferível: no service web do compose, ports: ["127.0.0.1:8090:80"] e recriar
 ```
 
-Primeiro build (Maven + Vite) demora vários minutos. Acompanhe:
+No **nginx do host**, site da Thayse deve enviar forwarded headers:
 
-```bash
-docker compose -f docker-compose.prod.yml ps
-docker compose -f docker-compose.prod.yml logs -f caddy api
-# Ctrl+C para sair dos logs
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Host $host;
+proxy_pass http://127.0.0.1:8090;
 ```
 
-Abra: **https://thayse-soek.187-4-209-52.sslip.io:8443** (aceite o aviso do certificado interno na 1ª visita).
+CSRF da API já está **desligado** (`SecurityConfig`). 403 no browser em `/api/auth/*` costuma ser **CORS** (Origin ≠ `CORS_ALLOWED_ORIGINS`).
 
-### 6.2 (Opcional) Override behind-sabrina
+### 6.2 Alternativas
 
-Arquivo `docker-compose.behind-sabrina.yml` existe só como alternativa legada (proxy no Caddy da Sabrina). **Go-live atual = §6.1** com portas 8080/8443.
+- Caddy do compose em 8080/8443 (`tls internal`) — aí CORS precisa de `:8443`.
+- `docker-compose.behind-sabrina.yml` — legado (proxy no Caddy da Sabrina).
 
 Health da API (de dentro da rede Docker):
 
@@ -370,7 +371,7 @@ Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POST
 
 | Sintoma | O que checar |
 |---------|----------------|
-| Caddy não sobe / sem HTTPS | `dig +short $DOMAIN` → `187.4.209.52`? UFW 8080/8443? `DOMAIN`/CORS com `:8443`? `docker logs thayse-soek-caddy` |
+| Browser 403 em POST `/api/auth/*`, wget interno 400 | `CORS_ALLOWED_ORIGINS` deve bater com o `Origin` (sem `:8443` se URL sem porta). CSRF já está off. |
 | Site abre, `/api` 502 | `docker logs thayse-soek-api`; API ainda buildando? Postgres healthy? |
 | API não conecta no banco | `POSTGRES_PASSWORD` igual no `.env`? Container `postgres` up? Profile `postgres` ativo? |
 | WhatsApp stub | `EVOLUTION_ENABLED=true` e as três `EVOLUTION_*` no `.env`? Recrie após editar `.env` |
@@ -384,13 +385,12 @@ Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POST
 ## 13. Checklist rápido
 
 - [ ] VPS Ubuntu + SSH root + IP
-- [ ] UFW: 22, 80, 443, **8080**, **8443**
+- [ ] UFW: 22, 80, 443
 - [ ] Docker instalado
 - [ ] Repo clonado em `/opt/thayse-soek`
-- [ ] `.env` preenchido (CORS com `:8443`)
-- [ ] Hostname ok (`thayse-soek.187-4-209-52.sslip.io`)
-- [ ] `docker compose -f docker-compose.prod.yml --env-file .env up -d --build`
-- [ ] Site em `https://…:8443` (certificado interno — aceitar aviso)
+- [ ] `.env` com `CORS_ALLOWED_ORIGINS=https://thayse-soek.187-4-209-52.sslip.io`
+- [ ] nginx host → `127.0.0.1:8090` com `X-Forwarded-Proto`
+- [ ] Site em `https://thayse-soek.187-4-209-52.sslip.io`
 - [ ] Evolution pareada (instância **thayse-soek**) + teste WhatsApp
 - [ ] Lembretes 24h conferidos / monitor opcional
 

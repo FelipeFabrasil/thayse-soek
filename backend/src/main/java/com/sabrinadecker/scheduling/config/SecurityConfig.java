@@ -52,6 +52,8 @@ public class SecurityConfig {
             RestAuthenticationEntryPoint authenticationEntryPoint,
             RestAccessDeniedHandler accessDeniedHandler)
             throws Exception {
+        // JWT API: CSRF off (stateless). Browser 403 on permitAll + Origin mismatch
+        // is almost always CORS (Spring "Invalid CORS request"), not CSRF.
         http.csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

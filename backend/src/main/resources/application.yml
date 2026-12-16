@@ -1,5 +1,7 @@
 server:
   port: ${SERVER_PORT:8080}
+  # Honor X-Forwarded-* from host nginx / Caddy (HTTPS → container HTTP).
+  forward-headers-strategy: framework
 
 spring:
   application:

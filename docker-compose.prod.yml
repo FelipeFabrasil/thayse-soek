@@ -5,8 +5,9 @@
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
 # Rede interna: web (nginx) → api:8080 · api → postgres / evolution-api:8081
-# Público: Caddy da Thayse em 8080 (HTTP) + 8443 (HTTPS) — 80/443 ficam com a Sabrina.
-# URL: https://<DOMAIN>:8443  ·  CORS deve incluir a porta (:8443).
+# Público (go-live): web em 127.0.0.1:8090 — nginx do host faz HTTPS → :8090.
+# URL: https://<DOMAIN>  ·  CORS = Origin sem porta (443).
+# Opcional: profile caddy-alt publica Caddy em 8080/8443 (tls internal).
 
 services:
   postgres:
@@ -48,7 +49,8 @@ services:
       OWNER_PASSWORD: "${OWNER_PASSWORD:-}"
       DEV_USERNAME: "${DEV_USERNAME:-}"
       DEV_NAME: "${DEV_NAME:-}"
-      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-https://${DOMAIN}:8443}"
+      # Origin do browser sem porta se HTTPS na 443 (nginx host). Com :8443 só se Caddy alt-port.
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-https://${DOMAIN}}"
       JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
       H2_CONSOLE_ENABLED: "false"
       EVOLUTION_ENABLED: ${EVOLUTION_ENABLED:-true}
@@ -69,6 +71,9 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    ports:
+      # nginx host (TLS) → este porto. Não publique 80/443 aqui (Sabrina).
+      - "127.0.0.1:8090:80"
     networks:
       - thayse
 
@@ -150,11 +155,12 @@ services:
     networks:
       - thayse
 
-  # HTTPS próprio (portas 8080/8443 — não conflita com Sabrina em 80/443)
+  # Opcional: HTTPS próprio em 8080/8443 (profile caddy-alt). Go-live usa nginx host.
   caddy:
     image: caddy:2-alpine
     container_name: thayse-soek-caddy
     restart: unless-stopped
+    profiles: ["caddy-alt"]
     depends_on:
       - web
     ports:
