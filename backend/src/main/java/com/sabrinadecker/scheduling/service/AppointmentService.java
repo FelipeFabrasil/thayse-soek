@@ -408,7 +408,17 @@ public class AppointmentService {
                     .append(appointment.serviceName())
                     .append('\n');
         }
-        sb.append("\nQualquer imprevisto, avise com antecedência. Até breve!");
+        sb.append('\n')
+                .append(
+                        """
+                        Queridas clientes, peço a colaboração e compreensão em relação às regras abaixo:
+
+                        • Cancelamentos com menos de 24 horas de antecedência terão cobrança de taxa correspondente a 50% do valor do procedimento.
+                        • Pontualidade: tolerância máxima de 10 minutos; após esse período o atendimento poderá ser cancelado e a taxa de 50% será cobrada.
+                        • Pagamento após o procedimento: Pix, Dinheiro, Cartão de Crédito ou Cartão de Débito.
+
+                        Conto com a colaboração de todas. Obrigada! Até breve!
+                        """);
         return sb.toString();
     }
 
