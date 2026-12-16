@@ -219,7 +219,7 @@ proxy_set_header X-Forwarded-Host $host;
 proxy_pass http://127.0.0.1:8090;
 ```
 
-CSRF off. Body `Invalid CORS request` = Spring CorsFilter. A API usa só `setAllowedOriginPatterns` (inclui `https://*`) e `allowCredentials=false` (JWT Bearer). No nginx host: `X-Forwarded-Proto $scheme` e `X-Forwarded-Host $host` (evita Host `127.0.0.1:8090`).
+CSRF off. CORS do Spring Security está **desligado** (`http.cors.disable`) — SPA same-origin + JWT. `/api/health` deve mostrar `"cors":"disabled"` e `"build":"cors-nuclear-2"` após rebuild. No nginx host: `X-Forwarded-Proto $scheme`.
 
 ### 6.2 Alternativas
 
