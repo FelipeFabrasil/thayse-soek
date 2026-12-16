@@ -1,24 +1,23 @@
 :root {
   color-scheme: light;
-  /* Thayse Soek · blush brand pink (#f4acac / #f8a8ac) — more rosa in UI, no purple */
-  --bg: #fff0f2;
-  --panel: #fff9fa;
+  /* Thayse Soek · stronger blush/rosa (logo #f4acac / #f8a8ac), ink stays dark for contrast */
+  --bg: #ffe3e7;
+  --panel: #fff5f6;
   --ink: #1a1a1a;
-  --muted: #6a5558;
-  --line: #f3b8bc;
-  /* Interactive accent: deepened logo blush for contrast on light surfaces */
-  --accent: #d4717a;
-  --accent-deep: #b85a63;
-  --accent-soft: #ffe4e7;
-  --sage: #6a5558;
-  --sage-soft: #fdeef0;
-  --cream: #ffeef0;
+  --muted: #734f54;
+  --line: #f2a4ab;
+  --accent: #e07a84;
+  --accent-deep: #c45d66;
+  --accent-soft: #ffd6db;
+  --sage: #734f54;
+  --sage-soft: #ffe0e4;
+  --cream: #ffdce1;
   --danger: #b42318;
   --blush: #f4acac;
   --blush-soft: #f8a8ac;
-  --mauve-mist: #ffe8eb;
+  --mauve-mist: #ffd0d6;
   --ok: #2f6b4f;
-  --shadow: 0 24px 60px -28px color-mix(in srgb, var(--blush) 55%, transparent);
+  --shadow: 0 24px 60px -26px color-mix(in srgb, var(--blush) 70%, transparent);
   --radius: 16px;
   font-family: 'Source Sans 3', 'Segoe UI', sans-serif;
   color: var(--ink);
@@ -49,10 +48,10 @@ body {
   min-width: 320px;
   color: var(--ink);
   background:
-    radial-gradient(ellipse 90% 60% at 10% -8%, color-mix(in srgb, var(--blush) 70%, transparent), transparent 58%),
-    radial-gradient(ellipse 75% 55% at 100% 0%, color-mix(in srgb, var(--blush-soft) 55%, transparent), transparent 55%),
-    radial-gradient(circle at 78% 82%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 44%),
-    linear-gradient(180deg, #fffafa 0%, var(--bg) 42%, var(--mauve-mist) 100%);
+    radial-gradient(ellipse 95% 65% at 8% -10%, color-mix(in srgb, var(--blush) 88%, transparent), transparent 60%),
+    radial-gradient(ellipse 80% 58% at 100% -4%, color-mix(in srgb, var(--blush-soft) 78%, transparent), transparent 58%),
+    radial-gradient(circle at 75% 85%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 46%),
+    linear-gradient(180deg, #fff0f2 0%, var(--bg) 40%, var(--mauve-mist) 100%);
 }
 
 button,
@@ -165,8 +164,8 @@ a {
   position: sticky;
   top: 0;
   z-index: 20;
-  border-bottom: 1px solid color-mix(in srgb, var(--blush) 40%, var(--line));
-  background: color-mix(in srgb, var(--panel) 78%, var(--blush-soft));
+  border-bottom: 1px solid color-mix(in srgb, var(--blush) 55%, var(--line));
+  background: color-mix(in srgb, var(--blush-soft) 42%, var(--panel));
   backdrop-filter: blur(10px);
   padding: calc(12px + env(safe-area-inset-top, 0px))
     calc(16px + env(safe-area-inset-right, 0px)) 12px
@@ -388,23 +387,25 @@ a {
 }
 
 .btn-primary {
-  /* Logo pink fill + near-black text for WCAG contrast */
-  background: var(--blush);
+  /* Logo blush fill + near-black text for WCAG contrast */
+  background: linear-gradient(180deg, var(--blush-soft) 0%, var(--blush) 100%);
   color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent-deep) 22%, var(--blush));
+  box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--blush-soft);
+  background: linear-gradient(180deg, #ffb6ba 0%, var(--blush-soft) 100%);
 }
 
 .btn-secondary {
-  background: #fff;
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 88%, var(--blush-soft));
+  border: 1px solid color-mix(in srgb, var(--blush) 50%, var(--line));
   color: var(--ink);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.02);
+  background: var(--accent-soft);
 }
 
 .btn-ghost {
@@ -697,13 +698,13 @@ textarea.input {
 }
 
 .tone-0 {
-  background: color-mix(in srgb, var(--blush) 28%, var(--panel));
+  background: color-mix(in srgb, var(--blush) 48%, var(--panel));
 }
 .tone-1 {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent-soft) 85%, var(--blush-soft));
 }
 .tone-2 {
-  background: color-mix(in srgb, var(--blush-soft) 42%, var(--panel));
+  background: color-mix(in srgb, var(--blush-soft) 62%, var(--panel));
 }
 
 .login-page {
@@ -725,9 +726,10 @@ textarea.input {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 50% 12%, #fff 0%, color-mix(in srgb, var(--blush-soft) 35%, #fff) 32%, transparent 60%),
-    radial-gradient(ellipse 80% 50% at 50% 100%, color-mix(in srgb, var(--blush) 40%, transparent), transparent 70%),
-    linear-gradient(180deg, #fffafa 0%, var(--cream) 45%, var(--mauve-mist) 100%);
+    radial-gradient(circle at 50% 10%, #fff 0%, color-mix(in srgb, var(--blush-soft) 55%, #fff) 28%, transparent 58%),
+    radial-gradient(ellipse 90% 55% at 50% 100%, color-mix(in srgb, var(--blush) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 70% 40% at 0% 40%, color-mix(in srgb, var(--blush-soft) 45%, transparent), transparent 60%),
+    linear-gradient(180deg, #fff5f6 0%, var(--cream) 42%, var(--mauve-mist) 100%);
 }
 
 .login-wrap {
@@ -777,9 +779,9 @@ textarea.input {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  border: 1px solid color-mix(in srgb, var(--blush) 45%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--blush) 65%, var(--line));
   border-radius: 20px;
-  background: color-mix(in srgb, var(--panel) 92%, var(--blush-soft));
+  background: color-mix(in srgb, var(--panel) 82%, var(--blush-soft));
   padding: 24px;
   box-shadow: var(--shadow);
 }
