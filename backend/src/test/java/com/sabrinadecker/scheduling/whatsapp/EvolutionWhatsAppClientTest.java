@@ -36,6 +36,8 @@ class EvolutionWhatsAppClientTest {
         client = new EvolutionWhatsAppClient(properties, builder);
         client.pairingAttempts = 2;
         client.pairingRetryMs = 0;
+        // Keep MockRestServiceServer's request factory (timeouts would overwrite it).
+        client.applyHttpTimeouts = false;
     }
 
     @Test
@@ -65,23 +67,18 @@ class EvolutionWhatsAppClientTest {
 
     @Test
     void fetchQrWithoutForceLeavesOpenSessionAlone() {
+        // Open gate must be a single connectionState call — no fetchInstances (phone) round-trip.
         server.expect(requestTo("http://evolution.test/instance/connectionState/sabrina-decker"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(
                         withSuccess(
                                 "{\"instance\":{\"instanceName\":\"sabrina-decker\",\"state\":\"open\"}}",
                                 MediaType.APPLICATION_JSON));
-        server.expect(
-                        requestTo(
-                                "http://evolution.test/instance/fetchInstances?instanceName=sabrina-decker"))
-                .andRespond(
-                        withSuccess(
-                                "[{\"ownerJid\":\"5511987654321:12@s.whatsapp.net\"}]",
-                                MediaType.APPLICATION_JSON));
 
         EvolutionWhatsAppClient.QrSnapshot qr = client.fetchQr(false);
         assertThat(qr.state()).isEqualTo("open");
         assertThat(qr.detail()).contains("já conectado");
+        assertThat(qr.qrBase64()).isNull();
         server.verify();
     }
 
@@ -93,18 +90,18 @@ class EvolutionWhatsAppClientTest {
                         withSuccess(
                                 "{\"instance\":{\"instanceName\":\"sabrina-decker\",\"state\":\"open\"}}",
                                 MediaType.APPLICATION_JSON));
-        server.expect(
-                        requestTo(
-                                "http://evolution.test/instance/fetchInstances?instanceName=sabrina-decker"))
-                .andRespond(
-                        withSuccess(
-                                "[{\"ownerJid\":\"5511987654321:12@s.whatsapp.net\"}]",
-                                MediaType.APPLICATION_JSON));
 
         EvolutionWhatsAppClient.QrSnapshot qr = client.fetchPairingCode("11987654321", false);
         assertThat(qr.state()).isEqualTo("open");
         assertThat(qr.pairingCode()).isNull();
         server.verify();
+    }
+
+    @Test
+    void isOpenStateAcceptsConnectedAlias() {
+        assertThat(EvolutionWhatsAppClient.isOpenState("open")).isTrue();
+        assertThat(EvolutionWhatsAppClient.isOpenState("CONNECTED")).isTrue();
+        assertThat(EvolutionWhatsAppClient.isOpenState("close")).isFalse();
     }
 
     @Test

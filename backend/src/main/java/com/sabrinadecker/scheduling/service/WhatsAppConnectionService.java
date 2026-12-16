@@ -6,6 +6,7 @@ import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.ConnectionSnapshot;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.EvolutionClientException;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.QrSnapshot;
+import static com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.isOpenState;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -132,10 +133,7 @@ public class WhatsAppConnectionService {
     }
 
     private static WhatsAppQrResponse toQr(QrSnapshot snapshot) {
-        boolean connected =
-                snapshot.configured()
-                        && snapshot.state() != null
-                        && "open".equalsIgnoreCase(snapshot.state());
+        boolean connected = snapshot.configured() && isOpenState(snapshot.state());
         String status = !snapshot.configured() ? "desconectado" : connected ? "conectado" : "desconectado";
         return new WhatsAppQrResponse(
                 snapshot.configured(),

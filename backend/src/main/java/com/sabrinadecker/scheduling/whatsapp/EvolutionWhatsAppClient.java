@@ -1,6 +1,8 @@
 package com.sabrinadecker.scheduling.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -8,6 +10,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -33,6 +36,15 @@ public class EvolutionWhatsAppClient {
 
     static final long DEFAULT_PAIRING_RETRY_MS = 250L;
 
+    /**
+     * Evolution {@code /instance/connect} can block when the session is already open or stale.
+     * Stay well under the web nginx {@code proxy_read_timeout} (60s) so the API returns JSON
+     * instead of a blank nginx 502.
+     */
+    static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+    static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(15);
+
     private static final Pattern EIGHT_CHAR_CODE = Pattern.compile("^[A-Za-z0-9]{8}$");
 
     private final EvolutionProperties properties;
@@ -42,6 +54,17 @@ public class EvolutionWhatsAppClient {
     int pairingAttempts = DEFAULT_PAIRING_ATTEMPTS;
 
     long pairingRetryMs = DEFAULT_PAIRING_RETRY_MS;
+
+    /**
+     * When {@code true}, each RestClient call uses connect/read timeouts. Unit tests that bind
+     * {@link org.springframework.test.web.client.MockRestServiceServer} set this to {@code false}
+     * so the mock request factory is not overwritten.
+     */
+    boolean applyHttpTimeouts = true;
+
+    Duration connectTimeout = DEFAULT_CONNECT_TIMEOUT;
+
+    Duration readTimeout = DEFAULT_READ_TIMEOUT;
 
     public EvolutionWhatsAppClient(
             EvolutionProperties properties, RestClient.Builder restClientBuilder) {
@@ -95,6 +118,16 @@ public class EvolutionWhatsAppClient {
     }
 
     public ConnectionSnapshot connectionState() {
+        return connectionState(true);
+    }
+
+    /**
+     * @param includePhone when {@code true} and state is open, also resolves owner digits via
+     *     {@code fetchInstances}. QR / connect gates pass {@code false} so an already-open session
+     *     returns in one cheap {@code connectionState} round-trip (avoids hanging on phone lookup
+     *     then nginx 502).
+     */
+    public ConnectionSnapshot connectionState(boolean includePhone) {
         if (!properties.isConfigured()) {
             return ConnectionSnapshot.unconfigured();
         }
@@ -106,7 +139,8 @@ public class EvolutionWhatsAppClient {
                             .retrieve()
                             .body(JsonNode.class);
             String state = readState(body);
-            String phone = "open".equalsIgnoreCase(state) ? resolveOwnerPhone() : null;
+            String phone =
+                    includePhone && isOpenState(state) ? resolveOwnerPhone() : null;
             return new ConnectionSnapshot(true, true, state, properties.getInstance(), null, phone);
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode().value() == 404) {
@@ -141,7 +175,8 @@ public class EvolutionWhatsAppClient {
         if (!properties.isConfigured()) {
             return QrSnapshot.unconfigured();
         }
-        ConnectionSnapshot state = connectionState();
+        // Fast path: one connectionState call, no fetchInstances — must stay under proxy budget.
+        ConnectionSnapshot state = connectionState(false);
         if (state.connected()) {
             if (!force) {
                 return new QrSnapshot(
@@ -177,7 +212,7 @@ public class EvolutionWhatsAppClient {
             return QrSnapshot.unconfigured();
         }
 
-        ConnectionSnapshot state = connectionState();
+        ConnectionSnapshot state = connectionState(false);
         if (state.connected()) {
             if (!force) {
                 return new QrSnapshot(
@@ -205,7 +240,7 @@ public class EvolutionWhatsAppClient {
                 JsonNode body = requestConnect(number);
                 logDebugConnectShape(body, true, attempt);
                 String connectedState = readState(body);
-                if ("open".equalsIgnoreCase(connectedState)) {
+                if (isOpenState(connectedState)) {
                     return new QrSnapshot(
                             true,
                             "open",
@@ -254,7 +289,7 @@ public class EvolutionWhatsAppClient {
             return QrSnapshot.unconfigured();
         }
 
-        ConnectionSnapshot state = connectionState();
+        ConnectionSnapshot state = connectionState(false);
         if (state.connected()) {
             return new QrSnapshot(
                     true,
@@ -270,11 +305,11 @@ public class EvolutionWhatsAppClient {
         }
 
         try {
-            JsonNode body = requestConnect(null);
-            logDebugConnectShape(body, false, 1);
+            JsonNode body = requestConnect(numberOrNull);
+            logDebugConnectShape(body, numberOrNull != null && !numberOrNull.isBlank(), 1);
 
             String connectedState = readState(body);
-            if ("open".equalsIgnoreCase(connectedState)) {
+            if (isOpenState(connectedState)) {
                 return new QrSnapshot(
                         true,
                         "open",
@@ -302,6 +337,23 @@ public class EvolutionWhatsAppClient {
                     true, nextState, properties.getInstance(), base64, pairingCode, null);
         } catch (RestClientException ex) {
             log.error("connect failed: {}", ex.getMessage());
+            if (looksLikeTimeout(ex)) {
+                // Re-check: Evolution often blocks on /connect when the session is already open.
+                ConnectionSnapshot after = connectionState(false);
+                if (after.connected()) {
+                    return new QrSnapshot(
+                            true,
+                            "open",
+                            properties.getInstance(),
+                            null,
+                            null,
+                            "WhatsApp já conectado");
+                }
+                throw new EvolutionClientException(
+                        "Evolution demorou demais no QR (timeout). Confira EVOLUTION_BASE_URL"
+                                + " (=thayse-evolution-api) e toque em Atualizar QR.",
+                        ex);
+            }
             throw new EvolutionClientException("Não foi possível obter o QR do WhatsApp", ex);
         }
     }
@@ -554,10 +606,19 @@ public class EvolutionWhatsAppClient {
     }
 
     private RestClient client() {
-        return restClientBuilder
-                .baseUrl(baseUrl())
-                .defaultHeader("apikey", properties.getApiKey())
-                .build();
+        RestClient.Builder builder =
+                restClientBuilder
+                        .baseUrl(baseUrl())
+                        .defaultHeader("apikey", properties.getApiKey());
+        if (applyHttpTimeouts) {
+            HttpClient httpClient =
+                    HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+            JdkClientHttpRequestFactory requestFactory =
+                    new JdkClientHttpRequestFactory(httpClient);
+            requestFactory.setReadTimeout(readTimeout);
+            builder = builder.requestFactory(requestFactory);
+        }
+        return builder.build();
     }
 
     private String baseUrl() {
@@ -594,6 +655,29 @@ public class EvolutionWhatsAppClient {
             return body.get("state").asText(null);
         }
         return null;
+    }
+
+    /** Baileys / Evolution v2 use {@code open}; some UIs label that as CONNECTED. */
+    public static boolean isOpenState(String state) {
+        if (state == null || state.isBlank()) {
+            return false;
+        }
+        return "open".equalsIgnoreCase(state) || "connected".equalsIgnoreCase(state);
+    }
+
+    private static boolean looksLikeTimeout(Throwable ex) {
+        for (Throwable cur = ex; cur != null; cur = cur.getCause()) {
+            String name = cur.getClass().getName().toLowerCase();
+            String msg = cur.getMessage() == null ? "" : cur.getMessage().toLowerCase();
+            if (name.contains("timeout")
+                    || msg.contains("timed out")
+                    || msg.contains("timeout")
+                    || msg.contains("httpclient.readtimeout")
+                    || msg.contains("read timed out")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Best-effort owner number for the open session (never throws). */
@@ -728,7 +812,7 @@ public class EvolutionWhatsAppClient {
         }
 
         public boolean connected() {
-            return configured && reachable && state != null && "open".equalsIgnoreCase(state);
+            return configured && reachable && isOpenState(state);
         }
 
         public String statusLabel() {

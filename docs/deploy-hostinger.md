@@ -272,16 +272,17 @@ A dona pareia pelo app (**Conta → Conectar WhatsApp** ou menu **WhatsApp**). O
 
 Imagem Evolution: `evoapicloud/evolution-api:v2.3.8` (dedicada, porta **interna** 8081). Outras Evolutions na VPS (`sabrina-evolution-api`, `evolution-evolution-api-1` no host `:8080`) **não** recebem o tráfego Docker interno da Thayse — desde que `EVOLUTION_BASE_URL` use `thayse-evolution-api`.
 
-### 7.2 No app (recomendado — preferir código de pareamento)
+### 7.2 No app (recomendado — QR em outro aparelho)
 
 Link: `https://SEU_DOMINIO/whatsapp`.
 
-1. **Conectar pelo celular (código)** (preferido; QR costuma falhar com sessão stale).
-2. DDD + número → **Gerar código**.
-3. WhatsApp → **Aparelhos conectados → Conectar com número de telefone** → código de 8 chars.
-4. Espere **Conectado**.
+1. Abra o painel em **outro aparelho** (computador ou segundo celular) — não dá para escanear o QR na própria tela do WhatsApp da Thayse.
+2. Em **Conta → Conectar WhatsApp** (ou menu **WhatsApp**), o status vem de `/api/whatsapp/status`. Se já estiver **Conectado**, a UI **não** chama `/qr`.
+3. Se **Desconectado**, a página pede o QR uma vez (`GET /api/whatsapp/qr`). Escaneie: WhatsApp → **Aparelhos conectados → Conectar um aparelho**.
+4. Espere o pill **Conectado** (poll de status a cada ~4s). Use **Atualizar QR** só se a imagem não aparecer.
+5. Alternativa (código): abra **Tentar com código por número** → DDD+número → **Gerar código** → no celular **Conectar com número de telefone**.
 
-Alternativa: aba **QR no computador**.
+Se a sessão já estiver `open` na Evolution, `/qr` devolve `connected` na hora (sem hang / nginx 502).
 
 ### 7.3 Recuperar Evolution na VPS (QR/código falhando)
 
@@ -310,7 +311,8 @@ docker exec thayse-evolution-api wget -qO- --method=DELETE \
   --header="apikey: $KEY" \
   "http://127.0.0.1:8081/instance/delete/$INST" || true
 
-# 4) No app: Conta → WhatsApp → Conectar pelo celular (código), NÃO insistir só no QR.
+# 4) No app: Conta → WhatsApp → escaneie o QR em outro aparelho (Atualizar QR se preciso).
+#    Alternativa: Tentar com código por número.
 # 5) Se ainda falhar, limpe volume de sessões (desconecta qualquer pareamento):
 # docker compose -f docker-compose.prod.yml --env-file .env stop evolution-api
 # docker volume rm thayse-soek_evolution_instances   # nome: docker volume ls | grep evolution
