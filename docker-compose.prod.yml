@@ -32,6 +32,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    # Unique on the VPS — frontend nginx proxies to this name (not service alias "api",
+    # which collides with sabrina-decker when stacks share Docker DNS/networks).
     container_name: thayse-soek-api
     restart: unless-stopped
     depends_on:

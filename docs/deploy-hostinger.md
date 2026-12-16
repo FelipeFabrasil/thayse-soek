@@ -219,7 +219,16 @@ proxy_set_header X-Forwarded-Host $host;
 proxy_pass http://127.0.0.1:8090;
 ```
 
-CSRF off. CORS do Spring Security está **desligado** (`http.cors.disable`) — SPA same-origin + JWT. `/api/health` deve mostrar `"cors":"disabled"` e `"build":"cors-nuclear-2"` após rebuild. No nginx host: `X-Forwarded-Proto $scheme`.
+CSRF off. CORS do Spring Security está **desligado** (`http.cors.disable`) — SPA same-origin + JWT.
+
+**Hostname Docker único:** o nginx do `web` faz `proxy_pass http://thayse-soek-api:8080` (container_name). **Não** use o alias curto `api` — na VPS compartilhada com a Sabrina, `api` pode resolver na API errada (`"app":"sabrina-decker"`) e gerar 403 CORS fantasma. Confirme:
+
+```bash
+curl -sS http://127.0.0.1:8090/api/health
+# esperado: "app":"thayse-soek" (nunca sabrina-decker)
+```
+
+No nginx host: `X-Forwarded-Proto $scheme`.
 
 ### 6.2 Alternativas
 
