@@ -56,7 +56,8 @@ services:
       JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
       H2_CONSOLE_ENABLED: "false"
       EVOLUTION_ENABLED: ${EVOLUTION_ENABLED:-true}
-      EVOLUTION_BASE_URL: ${EVOLUTION_BASE_URL:-http://evolution-api:8081}
+      # Use container_name — service alias "evolution-api" can collide with other stacks on the VPS.
+      EVOLUTION_BASE_URL: ${EVOLUTION_BASE_URL:-http://thayse-evolution-api:8081}
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
       EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-thayse-soek}
       REMINDER_HOURS_BEFORE: ${REMINDER_HOURS_BEFORE:-24}
@@ -127,7 +128,8 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: "8081"
-      SERVER_URL: ${EVOLUTION_SERVER_URL:-http://evolution-api:8081}
+      # Unique hostname (same idea as thayse-soek-api). Host :8080 other Evolutions are irrelevant here.
+      SERVER_URL: ${EVOLUTION_SERVER_URL:-http://thayse-evolution-api:8081}
       AUTHENTICATION_API_KEY: "${EVOLUTION_API_KEY:?set EVOLUTION_API_KEY in .env}"
       AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
       LANGUAGE: pt

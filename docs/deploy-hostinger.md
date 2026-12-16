@@ -264,28 +264,60 @@ A dona pareia pelo app (**Conta → Conectar WhatsApp** ou menu **WhatsApp**). O
 | `EVOLUTION_ENABLED` | `true` |
 | `EVOLUTION_INSTANCE` | `thayse-soek` |
 | `EVOLUTION_API_KEY` | mesma chave do Evolution (sem colar no frontend) |
-| `EVOLUTION_BASE_URL` | `http://evolution-api:8081` (compose deste repo) |
-| `EVOLUTION_SERVER_URL` | alinhada ao `SERVER_URL` do container Evolution |
+| `EVOLUTION_BASE_URL` | `http://thayse-evolution-api:8081` (**container_name**, não `evolution-api`) |
+| `EVOLUTION_SERVER_URL` | mesma URL (vira `SERVER_URL` no container Evolution) |
 | `CONFIG_SESSION_PHONE_CLIENT` | `Chrome` |
 | `CONFIG_SESSION_PHONE_NAME` | `Chrome` |
 | `CONFIG_SESSION_PHONE_VERSION` | ex. `2.3000.1037170828` (confira com `docker exec thayse-evolution-api env \| grep PHONE`) |
 
-Imagem Evolution neste compose: `evoapicloud/evolution-api:v2.3.8` (dedicada). Recrie o container com `--force-recreate` para as envs `PHONE_*` entrarem de fato.
+Imagem Evolution: `evoapicloud/evolution-api:v2.3.8` (dedicada, porta **interna** 8081). Outras Evolutions na VPS (`sabrina-evolution-api`, `evolution-evolution-api-1` no host `:8080`) **não** recebem o tráfego Docker interno da Thayse — desde que `EVOLUTION_BASE_URL` use `thayse-evolution-api`.
 
-### 7.2 No app (recomendado)
+### 7.2 No app (recomendado — preferir código de pareamento)
 
-Link direto (após login): `https://SEU_DOMINIO/whatsapp`.
+Link: `https://SEU_DOMINIO/whatsapp`.
 
-**No celular (preferido):**
-
-1. Abra o link → **Conectar pelo celular (código)**.
-2. Digite o WhatsApp (DDD + número) → **Gerar código**.
-3. No WhatsApp: **Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone** → digite o código de 8 caracteres.
+1. **Conectar pelo celular (código)** (preferido; QR costuma falhar com sessão stale).
+2. DDD + número → **Gerar código**.
+3. WhatsApp → **Aparelhos conectados → Conectar com número de telefone** → código de 8 chars.
 4. Espere **Conectado**.
 
-**No computador (alternativa):** aba **QR no computador** → escaneie com o celular.
+Alternativa: aba **QR no computador**.
 
-### 7.3 Fallback CLI (só se a tela falhar)
+### 7.3 Recuperar Evolution na VPS (QR/código falhando)
+
+```bash
+cd /opt/thayse-soek
+
+# 1) Confirme hosts únicos e PHONE_*
+grep -E '^(EVOLUTION_|CONFIG_SESSION_PHONE)' .env
+docker exec thayse-soek-api printenv EVOLUTION_BASE_URL EVOLUTION_INSTANCE EVOLUTION_ENABLED
+docker exec thayse-evolution-api env | grep -E 'SERVER_|PHONE_|AUTHENTICATION_API_KEY' | sed 's/AUTHENTICATION_API_KEY=.*/AUTHENTICATION_API_KEY=***/'
+
+# Se ainda tiver evolution-api (sem prefixo), corrija:
+sed -i 's|http://evolution-api:8081|http://thayse-evolution-api:8081|g' .env
+
+# 2) Recrie stack Evolution + API (pega SERVER_URL/PHONE_* novos)
+docker compose -f docker-compose.prod.yml --env-file .env up -d --force-recreate \
+  evolution-postgres evolution-redis evolution-api api
+
+# 3) Apague instância stale thayse-soek e liste
+KEY=$(grep '^EVOLUTION_API_KEY=' .env | cut -d= -f2-)
+INST=$(grep '^EVOLUTION_INSTANCE=' .env | cut -d= -f2-)
+docker exec thayse-evolution-api wget -qO- \
+  --header="apikey: $KEY" \
+  "http://127.0.0.1:8081/instance/fetchInstances" | head -c 2000; echo
+docker exec thayse-evolution-api wget -qO- --method=DELETE \
+  --header="apikey: $KEY" \
+  "http://127.0.0.1:8081/instance/delete/$INST" || true
+
+# 4) No app: Conta → WhatsApp → Conectar pelo celular (código), NÃO insistir só no QR.
+# 5) Se ainda falhar, limpe volume de sessões (desconecta qualquer pareamento):
+# docker compose -f docker-compose.prod.yml --env-file .env stop evolution-api
+# docker volume rm thayse-soek_evolution_instances   # nome: docker volume ls | grep evolution
+# docker compose -f docker-compose.prod.yml --env-file .env up -d evolution-api
+```
+
+### 7.4 Fallback CLI (rede `thayse-net`)
 
 ```bash
 cd /opt/thayse-soek
@@ -293,10 +325,10 @@ export EVOLUTION_API_KEY="$(grep '^EVOLUTION_API_KEY=' .env | cut -d= -f2-)"
 export INSTANCE="$(grep '^EVOLUTION_INSTANCE=' .env | cut -d= -f2-)"
 
 docker run --rm --network thayse-net curlimages/curl:8.5.0 \
-  -s -X POST "http://evolution-api:8081/instance/create" \
+  -s -X POST "http://thayse-evolution-api:8081/instance/create" \
   -H "apikey: ${EVOLUTION_API_KEY}" \
   -H "Content-Type: application/json" \
-  -d "{\"instanceName\":\"${INSTANCE}\",\"qrcode\":true,\"integration\":\"WHATSAPP-BAILEYS\"}"
+  -d "{\"instanceName\":\"${INSTANCE}\",\"qrcode\":false,\"integration\":\"WHATSAPP-BAILEYS\",\"number\":\"55DDDNUMERO\"}"
 ```
 
 ### 7.4 Lembretes automáticos (~24h)
