@@ -39,7 +39,7 @@ app:
     dev-name: ${DEV_NAME:}
   cors:
     # Patterns for local preview tunnels (*). Production should set CORS_ALLOWED_ORIGINS to the real site only.
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://*.trycloudflare.com,https://*.loca.lt,https://*.lhr.life,https://*.app.lhr.life}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://*.trycloudflare.com,https://*.loca.lt,https://*.lhr.life,https://*.app.lhr.life,https://*.serveousercontent.com}
   evolution:
     base-url: ${EVOLUTION_BASE_URL:}
     api-key: ${EVOLUTION_API_KEY:}
