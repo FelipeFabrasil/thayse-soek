@@ -236,21 +236,23 @@ a {
   box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--ink) 28%, transparent);
 }
 
-/* Login wordmark: asset has solid black ground + blush type — seat it on a dark plaque. */
+/*
+ * Login wordmark PNG is black-ground + blush type (not for light UI bare).
+ * Seat it in a soft dark plaque so type/mark stay sharp without crop.
+ */
 .login-brand-frame {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(22rem, 86vw);
-  padding: 1.15rem 1.35rem;
-  border-radius: 1.15rem;
-  background:
-    radial-gradient(ellipse 80% 70% at 70% 45%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
-    #0a0a0a;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, #2a2a2a);
+  width: min(21.5rem, 84vw);
+  padding: 0.55rem 0.7rem;
+  border-radius: 1.25rem;
+  background: #000;
+  outline: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: 3px;
   box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 8%, transparent) inset,
-    0 22px 48px -24px color-mix(in srgb, var(--ink) 55%, transparent);
+    0 0 0 10px color-mix(in srgb, var(--accent-soft) 55%, transparent),
+    0 28px 50px -28px color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
 .brand-avatar.login {
@@ -259,7 +261,7 @@ a {
   height: auto;
   max-height: none;
   aspect-ratio: 944 / 352;
-  border-radius: 0.35rem;
+  border-radius: 0.85rem;
   object-fit: contain;
   object-position: center;
   background: #000;
@@ -769,9 +771,12 @@ textarea.input {
 
 @media (max-width: 380px) {
   .login-brand-frame {
-    width: min(20rem, 92vw);
-    padding: 0.95rem 1rem;
-    border-radius: 1rem;
+    width: min(19.5rem, 90vw);
+    padding: 0.45rem 0.55rem;
+    border-radius: 1.05rem;
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, var(--accent-soft) 55%, transparent),
+      0 22px 40px -24px color-mix(in srgb, var(--ink) 42%, transparent);
   }
 }
 
