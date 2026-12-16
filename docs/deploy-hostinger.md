@@ -133,13 +133,13 @@ Preencha **obrigatoriamente**:
 
 | Variável | Exemplo / como gerar |
 |----------|----------------------|
-| `DOMAIN` | `agenda.seudominio.com.br` (já com DNS apontando, ou ajuste depois) |
+| `DOMAIN` | `187-4-209-52.sslip.io` (escolha atual; ou domínio próprio) |
 | `POSTGRES_PASSWORD` | senha forte só do banco do app |
 | `JWT_SECRET` | `openssl rand -hex 32` |
 | `OWNER_USERNAME` | `thayse` (login só com usuário + senha; sem email) |
 | `DEV_USERNAME` | opcional (segundo admin). Vazio = não cria |
 | `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” |
-| `CORS_ALLOWED_ORIGINS` | `https://agenda.seudominio.com.br` (mesmo host do `DOMAIN`) |
+| `CORS_ALLOWED_ORIGINS` | `https://187-4-209-52.sslip.io` (mesmo host do `DOMAIN`) |
 | `EVOLUTION_API_KEY` | `openssl rand -hex 32` |
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
 | `EVOLUTION_INSTANCE` | `thayse-soek` (**instância dedicada**) |
@@ -154,20 +154,34 @@ Preencha **obrigatoriamente**:
 
 ## 5. DNS (antes do HTTPS)
 
-VPS IPv4: **`187.4.209.52`**. Crie um registro **A** do hostname (`DOMAIN`) apontando para esse IP.
+VPS IPv4: **`187.4.209.52`**.
 
-No registrador do domínio (Hostinger Domínios ou outro):
+### Opção atual: sslip.io (sem domínio pago)
+
+`DOMAIN=187-4-209-52.sslip.io` já resolve para `187.4.209.52` (confirmado com `dig +short 187-4-209-52.sslip.io`).  
+**Não** precisa criar registro A no registrador. Caddy usa esse hostname no `{$DOMAIN}` e pede Let’s Encrypt.
+
+Confirme no `.env`:
+
+- `DOMAIN=187-4-209-52.sslip.io`
+- `CORS_ALLOWED_ORIGINS=https://187-4-209-52.sslip.io`
+
+URL pública: **https://187-4-209-52.sslip.io**
+
+### Opção alternativa: domínio próprio
+
+No registrador (Hostinger Domínios ou outro):
 
 1. Crie um registro **A**:
    - Nome/host: `agenda` (ou `@` se for o domínio raiz)
    - Valor: **`187.4.209.52`**
    - TTL: 300 (ou default)
 2. Aguarde propagar (`dig +short agenda.seudominio.com.br` deve mostrar `187.4.209.52`).
-3. Confirme que `DOMAIN` no `.env` é exatamente esse hostname (sem `https://`, sem barra).
+3. Confirme que `DOMAIN` no `.env` é exatamente esse hostname (sem `https://`, sem barra) e ajuste `CORS_ALLOWED_ORIGINS`.
 
 O Caddy só emite o certificado Let’s Encrypt se o DNS já apontar para a VPS e as portas 80/443 estiverem abertas.
 
-**Sem domínio ainda?** Suba a stack sem Caddy (seção 10) e acesse pelo IP na porta 8088 só para teste; para produção use domínio + HTTPS.
+**Sem hostname ainda?** Suba a stack sem Caddy (seção 10) e acesse pelo IP na porta 8088 só para teste; para produção use sslip.io ou domínio + HTTPS.
 
 ---
 
@@ -332,7 +346,7 @@ Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POST
 
 | Sintoma | O que checar |
 |---------|----------------|
-| Caddy não sobe / sem HTTPS | DNS A aponta para o IP? Portas 80/443 no UFW? `DOMAIN` correto no `.env`? `docker logs thayse-soek-caddy` |
+| Caddy não sobe / sem HTTPS | `dig +short $DOMAIN` → `187.4.209.52`? Portas 80/443 no UFW? `DOMAIN` correto no `.env`? `docker logs thayse-soek-caddy` |
 | Site abre, `/api` 502 | `docker logs thayse-soek-api`; API ainda buildando? Postgres healthy? |
 | API não conecta no banco | `POSTGRES_PASSWORD` igual no `.env`? Container `postgres` up? Profile `postgres` ativo? |
 | WhatsApp stub | `EVOLUTION_ENABLED=true` e as três `EVOLUTION_*` no `.env`? Recrie após editar `.env` |
@@ -350,7 +364,7 @@ Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POST
 - [ ] Docker instalado
 - [ ] Repo clonado em `/opt/thayse-soek`
 - [ ] `.env` preenchido a partir de `.env.production.example` (sem senhas de demo)
-- [ ] DNS A → IP da VPS
+- [ ] Hostname ok (`187-4-209-52.sslip.io` ou DNS A do domínio próprio → IP)
 - [ ] `docker compose -f docker-compose.prod.yml up -d --build`
 - [ ] Evolution pareada (instância **thayse-soek**) + teste WhatsApp
 - [ ] Lembretes 24h conferidos / monitor opcional
