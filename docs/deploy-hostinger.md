@@ -53,7 +53,7 @@ Login é **somente da dona** (Thayse). Clientes não autenticam no sistema.
 
 1. Entre no [hPanel](https://hpanel.hostinger.com) → **VPS**.
 2. Anote:
-   - **IP público**
+   - **IP público** — VPS Thayse: `187.4.209.52`
    - SO = Ubuntu
    - Usuário root (ou o usuário que a Hostinger mostrar)
    - Senha root **ou** chave SSH que você cadastrou
@@ -68,7 +68,7 @@ ssh-keygen -t ed25519 -C "felipe-hostinger-thayse"
 4. Teste o login:
 
 ```bash
-ssh root@SEU_IP_PUBLICO
+ssh root@187.4.209.52
 ```
 
 Segredos (senha root, chave privada, tokens) vão só em **Cursor Secrets** / gerenciador local — **nunca** no chat, PR ou Git.
@@ -154,13 +154,15 @@ Preencha **obrigatoriamente**:
 
 ## 5. DNS (antes do HTTPS)
 
+VPS IPv4: **`187.4.209.52`**. Crie um registro **A** do hostname (`DOMAIN`) apontando para esse IP.
+
 No registrador do domínio (Hostinger Domínios ou outro):
 
 1. Crie um registro **A**:
    - Nome/host: `agenda` (ou `@` se for o domínio raiz)
-   - Valor: **IP da VPS**
+   - Valor: **`187.4.209.52`**
    - TTL: 300 (ou default)
-2. Aguarde propagar (`dig +short agenda.seudominio.com.br` deve mostrar o IP).
+2. Aguarde propagar (`dig +short agenda.seudominio.com.br` deve mostrar `187.4.209.52`).
 3. Confirme que `DOMAIN` no `.env` é exatamente esse hostname (sem `https://`, sem barra).
 
 O Caddy só emite o certificado Let’s Encrypt se o DNS já apontar para a VPS e as portas 80/443 estiverem abertas.
