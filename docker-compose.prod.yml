@@ -5,7 +5,9 @@
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
 # Rede interna: web (nginx) → api:8080 · api → postgres / evolution-api:8081
-# Público: só Caddy (80/443). Postgres e Redis NÃO são publicados.
+# Público (standalone): só Caddy (80/443). Postgres e Redis NÃO são publicados.
+# Se a porta 80 já estiver com a Sabrina: use docker-compose.behind-sabrina.yml
+# (Caddy da Sabrina → thayse-soek-web). Ver docs/deploy-hostinger.md § “Compartilhar Caddy”.
 
 services:
   postgres:

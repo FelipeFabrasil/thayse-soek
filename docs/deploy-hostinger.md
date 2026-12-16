@@ -187,10 +187,12 @@ O Caddy só emite o certificado Let’s Encrypt se o DNS já apontar para a VPS 
 
 ## 6. Subir a stack
 
+### 6.1 Standalone (VPS só com Thayse — Caddy próprio em 80/443)
+
 Na raiz do repo (`/opt/thayse-soek`):
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 ```
 
 Primeiro build (Maven + Vite) demora vários minutos. Acompanhe:
@@ -199,6 +201,54 @@ Primeiro build (Maven + Vite) demora vários minutos. Acompanhe:
 docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs -f api
 # Ctrl+C para sair dos logs
+```
+
+### 6.2 Compartilhar Caddy da Sabrina (porta 80 já ocupada)
+
+Quando a stack **Sabrina** já usa 80/443, **não** publique o Caddy da Thayse. Use o override `docker-compose.behind-sabrina.yml`:
+
+- sobe Thayse **sem** Caddy
+- coloca `thayse-soek-web` na rede externa `sabrina-net`
+- publica o nginx só em `127.0.0.1:8088` (fallback local)
+
+```bash
+cd /opt/thayse-soek
+# Confirme o nome da rede da Sabrina (deve ser sabrina-net):
+docker network ls | grep -i sabrina
+
+docker compose -f docker-compose.prod.yml -f docker-compose.behind-sabrina.yml \
+  --env-file .env up -d --build
+```
+
+No **Caddyfile da Sabrina na VPS** (tipicamente `/opt/sabrina-decker/deploy/Caddyfile`), acrescente o site da Thayse (edição **manual** na VPS — não precisa mexer no git da Sabrina):
+
+```caddy
+thayse-soek.187-4-209-52.sslip.io {
+	encode gzip
+	reverse_proxy thayse-soek-web:80
+}
+```
+
+Recarregue o Caddy da Sabrina:
+
+```bash
+# ache o container (nome aproximado)
+docker ps --format '{{.Names}}' | grep -i caddy
+
+docker exec sabrina-decker-caddy caddy reload --config /etc/caddy/Caddyfile
+# se o nome for outro, troque; ou:
+# docker exec <nome-caddy-sabrina> caddy reload --config /etc/caddy/Caddyfile
+```
+
+URL: **https://thayse-soek.187-4-209-52.sslip.io** (HTTPS pelo Caddy da Sabrina).
+
+Se `reverse_proxy thayse-soek-web:80` falhar (container fora da rede), use o fallback localhost:
+
+```caddy
+thayse-soek.187-4-209-52.sslip.io {
+	encode gzip
+	reverse_proxy 172.17.0.1:8088
+}
 ```
 
 Health da API (de dentro da rede Docker):

@@ -1,0 +1,25 @@
+# Override: porta 80/443 já usadas pela stack Sabrina.
+# Sobe Thayse sem Caddy público; o Caddy da Sabrina faz HTTPS + reverse_proxy.
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.behind-sabrina.yml \
+#     --env-file .env up -d --build
+#
+# Rede externa: sabrina-net (confirme com: docker network ls | grep sabrina)
+
+services:
+  # Não sobe o Caddy da Thayse neste modo (Sabrina já escuta 80/443).
+  caddy:
+    profiles: ["standalone-caddy"]
+
+  web:
+    # Fallback só em localhost (Sabrina pode proxy via host se a rede externa falhar).
+    ports:
+      - "127.0.0.1:8088:80"
+    networks:
+      - thayse
+      - sabrina
+
+networks:
+  sabrina:
+    external: true
+    name: sabrina-net
