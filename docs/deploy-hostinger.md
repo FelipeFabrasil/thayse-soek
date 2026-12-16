@@ -133,13 +133,13 @@ Preencha **obrigatoriamente**:
 
 | Variável | Exemplo / como gerar |
 |----------|----------------------|
-| `DOMAIN` | `187-4-209-52.sslip.io` (escolha atual; ou domínio próprio) |
+| `DOMAIN` | `thayse-soek.187-4-209-52.sslip.io` (escolha atual; ou domínio próprio) |
 | `POSTGRES_PASSWORD` | senha forte só do banco do app |
 | `JWT_SECRET` | `openssl rand -hex 32` |
 | `OWNER_USERNAME` | `thayse` (login só com usuário + senha; sem email) |
 | `DEV_USERNAME` | opcional (segundo admin). Vazio = não cria |
 | `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” |
-| `CORS_ALLOWED_ORIGINS` | `https://187-4-209-52.sslip.io` (mesmo host do `DOMAIN`) |
+| `CORS_ALLOWED_ORIGINS` | `https://thayse-soek.187-4-209-52.sslip.io` (mesmo host do `DOMAIN`) |
 | `EVOLUTION_API_KEY` | `openssl rand -hex 32` |
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
 | `EVOLUTION_INSTANCE` | `thayse-soek` (**instância dedicada**) |
@@ -158,15 +158,15 @@ VPS IPv4: **`187.4.209.52`**.
 
 ### Opção atual: sslip.io (sem domínio pago)
 
-`DOMAIN=187-4-209-52.sslip.io` já resolve para `187.4.209.52` (confirmado com `dig +short 187-4-209-52.sslip.io`).  
+`DOMAIN=thayse-soek.187-4-209-52.sslip.io` já resolve para `187.4.209.52` (confirmado com `dig +short thayse-soek.187-4-209-52.sslip.io`).  
 **Não** precisa criar registro A no registrador. Caddy usa esse hostname no `{$DOMAIN}` e pede Let’s Encrypt.
 
 Confirme no `.env`:
 
-- `DOMAIN=187-4-209-52.sslip.io`
-- `CORS_ALLOWED_ORIGINS=https://187-4-209-52.sslip.io`
+- `DOMAIN=thayse-soek.187-4-209-52.sslip.io`
+- `CORS_ALLOWED_ORIGINS=https://thayse-soek.187-4-209-52.sslip.io`
 
-URL pública: **https://187-4-209-52.sslip.io**
+URL pública: **https://thayse-soek.187-4-209-52.sslip.io**
 
 ### Opção alternativa: domínio próprio
 
@@ -364,7 +364,7 @@ Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POST
 - [ ] Docker instalado
 - [ ] Repo clonado em `/opt/thayse-soek`
 - [ ] `.env` preenchido a partir de `.env.production.example` (sem senhas de demo)
-- [ ] Hostname ok (`187-4-209-52.sslip.io` ou DNS A do domínio próprio → IP)
+- [ ] Hostname ok (`thayse-soek.187-4-209-52.sslip.io` ou DNS A do domínio próprio → IP)
 - [ ] `docker compose -f docker-compose.prod.yml up -d --build`
 - [ ] Evolution pareada (instância **thayse-soek**) + teste WhatsApp
 - [ ] Lembretes 24h conferidos / monitor opcional

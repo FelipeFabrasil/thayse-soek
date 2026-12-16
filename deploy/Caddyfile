@@ -1,6 +1,6 @@
 # Proxy HTTPS para o nginx (Vite estático; /api → Spring na rede Docker).
 # Variável DOMAIN vem do docker-compose.prod.yml / .env
-# Ex. Thayse (sslip.io): DOMAIN=187-4-209-52.sslip.io
+# Ex. Thayse (sslip.io): DOMAIN=thayse-soek.187-4-209-52.sslip.io
 
 {$DOMAIN} {
 	encode gzip
