@@ -219,7 +219,7 @@ proxy_set_header X-Forwarded-Host $host;
 proxy_pass http://127.0.0.1:8090;
 ```
 
-CSRF da API já está **desligado** (`SecurityConfig`). Body `Invalid CORS request` = Spring CORS (não CSRF). Origins **sem** `*` usam `setAllowedOrigins`; com `*` usam `setAllowedOriginPatterns`. No nginx host, envie `X-Forwarded-Proto $scheme` (https).
+CSRF off. Body `Invalid CORS request` = Spring CorsFilter. A API usa só `setAllowedOriginPatterns` (inclui `https://*`) e `allowCredentials=false` (JWT Bearer). No nginx host: `X-Forwarded-Proto $scheme` e `X-Forwarded-Host $host` (evita Host `127.0.0.1:8090`).
 
 ### 6.2 Alternativas
 
