@@ -59,19 +59,15 @@ Frontend: `cd frontend && npm install && npm run dev` → `http://localhost:5173
 
 Deixe `OWNER_PASSWORD` **vazio**. O seed cria a dona sem senha; ela usa `OWNER_INVITE_CODE` (gere com `openssl rand -hex 16`) no 1º acesso ou em **Esqueci minha senha** e escolhe a própria senha. Nunca faça commit de senha real.
 
-Serviços seedados (tabela de valores oficial):
+Serviços seedados (tabela Thayse Soek — Lash Designer):
 
-- Mão e Pé — R$ 73,00
-- Mão — R$ 35,00
-- Pé — R$ 38,00
-- Esmaltação em gel na mão — R$ 80,00
-- Esmaltação em gel no pé — R$ 75,00
-- Blindagem + esmaltação em gel — R$ 80,00
-- Spa dos pés — R$ 90,00
-- Somente cutícula — R$ 25,00
-- Somente esmaltar — R$ 25,00
-- Alongamento molde F1 no gel — R$ 150,00
-- Manutenção — R$ 100,00
+- Aplicação Volume Brasileiro — R$ 120,00
+- Manutenção Vol Brasileiro Preto — R$ 70,00
+- Manutenção Vol Brasileiro Marron — R$ 90,00
+- Aplicação Volume Brasileiro Marron — R$ 140,00
+- Hydra Gloss — R$ 60,00
+- Lash Lifting — R$ 80,00
+- Brow Lamination (sem designer) — R$ 90,00
 
 ### 2. Frontend
 

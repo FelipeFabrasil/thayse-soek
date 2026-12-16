@@ -22,10 +22,24 @@ public class DataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
 
-    /** Legacy seed names replaced by the official price table. */
+    /**
+     * Previous Sabrina / nail-table names (and older aliases) deactivated when the Thayse
+     * lash/brow price table is seeded.
+     */
     private static final List<String> OUTDATED_SEED_NAMES = List.of(
+            "Mão e Pé",
+            "Mão",
+            "Pé",
             "Esmaltação em gel",
+            "Esmaltação em gel na mão",
+            "Esmaltação em gel no pé",
+            "Blindagem + esmaltação em gel",
+            "Spa dos pés",
+            "Somente cutícula",
+            "Somente esmaltar",
             "Alongamento F1 em gel",
+            "Alongamento molde F1 no gel",
+            "Manutenção",
             "Acrílico");
 
     private final OwnerUserRepository ownerUserRepository;
@@ -261,31 +275,39 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedServices() {
+        // Durations assumed (flyer has prices only): full volume apps 120m, volume maintenance 90m,
+        // Hydra Gloss 45m, Lash Lifting / Brow Lamination 60m.
         List<SeedService> defaults = List.of(
-                new SeedService("Mão e Pé", "Manicure e pedicure", 90, "73.00"),
-                new SeedService("Mão", "Manicure", 45, "35.00"),
-                new SeedService("Pé", "Pedicure", 45, "38.00"),
                 new SeedService(
-                        "Esmaltação em gel na mão", "Esmaltação em gel nas unhas das mãos", 60, "80.00"),
-                new SeedService(
-                        "Esmaltação em gel no pé", "Esmaltação em gel nas unhas dos pés", 60, "75.00"),
-                new SeedService(
-                        "Blindagem + esmaltação em gel",
-                        "Blindagem com esmaltação em gel",
-                        75,
-                        "80.00"),
-                new SeedService("Spa dos pés", "Tratamento spa para os pés", 75, "90.00"),
-                new SeedService("Somente cutícula", "Somente cutícula", 30, "25.00"),
-                new SeedService("Somente esmaltar", "Somente esmaltação", 20, "25.00"),
-                new SeedService(
-                        "Alongamento molde F1 no gel",
-                        "Alongamento com molde F1 em gel",
+                        "Aplicação Volume Brasileiro",
+                        "Aplicação de cílios volume brasileiro",
                         120,
-                        "150.00"),
-                new SeedService("Manutenção", "Manutenção de alongamento", 90, "100.00"));
+                        "120.00"),
+                new SeedService(
+                        "Manutenção Vol Brasileiro Preto",
+                        "Manutenção volume brasileiro preto",
+                        90,
+                        "70.00"),
+                new SeedService(
+                        "Manutenção Vol Brasileiro Marron",
+                        "Manutenção volume brasileiro marron",
+                        90,
+                        "90.00"),
+                new SeedService(
+                        "Aplicação Volume Brasileiro Marron",
+                        "Aplicação de cílios volume brasileiro marron",
+                        120,
+                        "140.00"),
+                new SeedService("Hydra Gloss", "Hydra gloss labial", 45, "60.00"),
+                new SeedService("Lash Lifting", "Lash lifting", 60, "80.00"),
+                new SeedService(
+                        "Brow Lamination (sem designer)",
+                        "Brow lamination sem designer",
+                        60,
+                        "90.00"));
 
         Set<String> officialNames =
-                defaults.stream().map(s -> s.name().toLowerCase()).collect(Collectors.toSet());
+                defaults.stream().map(s -> s.name().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
         for (SeedService seed : defaults) {
             Optional<ServiceOffering> existing =
@@ -311,7 +333,7 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         for (String outdatedName : OUTDATED_SEED_NAMES) {
-            if (officialNames.contains(outdatedName.toLowerCase())) {
+            if (officialNames.contains(outdatedName.toLowerCase(Locale.ROOT))) {
                 continue;
             }
             serviceOfferingRepository
@@ -324,6 +346,16 @@ public class DataSeeder implements CommandLineRunner {
                                     log.info("Outdated seed service deactivated: {}", outdatedName);
                                 }
                             });
+        }
+
+        // Also deactivate any other active row not in the official Thayse table.
+        for (ServiceOffering service : serviceOfferingRepository.findAll()) {
+            if (service.isActive()
+                    && !officialNames.contains(service.getName().toLowerCase(Locale.ROOT))) {
+                service.setActive(false);
+                serviceOfferingRepository.save(service);
+                log.info("Non-catalog service deactivated: {}", service.getName());
+            }
         }
     }
 
