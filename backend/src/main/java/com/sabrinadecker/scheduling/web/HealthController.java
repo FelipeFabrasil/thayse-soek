@@ -11,6 +11,6 @@ public class HealthController {
 
     @GetMapping
     public Map<String, String> health() {
-        return Map.of("status", "ok", "app", "sabrina-decker");
+        return Map.of("status", "ok", "app", "thayse-soek");
     }
 }

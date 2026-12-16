@@ -2,7 +2,7 @@
 set -eu
 
 # Accept postgres:// or postgresql:// (compose) and convert to JDBC for Spring.
-# Sabrina reads DATABASE_USERNAME (not DATABASE_USER).
+# App reads DATABASE_USERNAME (not DATABASE_USER).
 if [ -n "${DATABASE_URL:-}" ]; then
   case "$DATABASE_URL" in
     postgres://*|postgresql://*)

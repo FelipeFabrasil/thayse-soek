@@ -10,11 +10,11 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: sabrina-decker-db
+    container_name: thayse-soek-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-sabrina_decker}
-      POSTGRES_USER: ${POSTGRES_USER:-sabrina}
+      POSTGRES_DB: ${POSTGRES_DB:-thayse_soek}
+      POSTGRES_USER: ${POSTGRES_USER:-thayse}
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -24,20 +24,20 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - sabrina
+      - thayse
 
   api:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: sabrina-decker-api
+    container_name: thayse-soek-api
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: postgres
-      DATABASE_URL: "postgres://${POSTGRES_USER:-sabrina}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sabrina_decker}"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-thayse}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-thayse_soek}"
       JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       OWNER_USERNAME: "${OWNER_USERNAME:-thayse}"
@@ -53,28 +53,28 @@ services:
       EVOLUTION_ENABLED: ${EVOLUTION_ENABLED:-true}
       EVOLUTION_BASE_URL: ${EVOLUTION_BASE_URL:-http://evolution-api:8081}
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
-      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-sabrina-decker}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-thayse-soek}
       REMINDER_HOURS_BEFORE: ${REMINDER_HOURS_BEFORE:-24}
       REMINDER_CHECK_INTERVAL_MS: ${REMINDER_CHECK_INTERVAL_MS:-300000}
       TZ: America/Sao_Paulo
     networks:
-      - sabrina
+      - thayse
 
   web:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: sabrina-decker-web
+    container_name: thayse-soek-web
     restart: unless-stopped
     depends_on:
       - api
     networks:
-      - sabrina
+      - thayse
 
-  # --- Evolution (WhatsApp) — instância SEPARADA da Carol / Estética Deichmann ---
+  # --- Evolution (WhatsApp) — instância dedicada da Thayse ---
   evolution-postgres:
     image: postgres:16-alpine
-    container_name: sabrina-evolution-db
+    container_name: thayse-evolution-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: evolution
@@ -90,11 +90,11 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - sabrina
+      - thayse
 
   evolution-redis:
     image: redis:7-alpine
-    container_name: sabrina-evolution-redis
+    container_name: thayse-evolution-redis
     restart: unless-stopped
     command: ["redis-server", "--port", "6380", "--appendonly", "yes"]
     volumes:
@@ -105,13 +105,12 @@ services:
       timeout: 3s
       retries: 10
     networks:
-      - sabrina
+      - thayse
 
-  # Evolution dedicada da Sabrina (volumes/DB próprios). NÃO é o host da Carol.
-  # Imagem alinhada à Carol (v2.3.8) — Baileys na 2.2.3 dava Timed Out / pairingCode vazio.
+  # Evolution dedicada (volumes/DB próprios). Não compartilhe instância com outros apps.
   evolution-api:
     image: evoapicloud/evolution-api:v2.3.8
-    container_name: sabrina-evolution-api
+    container_name: thayse-evolution-api
     restart: unless-stopped
     depends_on:
       evolution-postgres:
@@ -129,7 +128,7 @@ services:
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
       DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_POSTGRES_PASSWORD:-evolution}@evolution-postgres:5433/evolution?schema=public
-      DATABASE_CONNECTION_CLIENT_NAME: evolution_sabrina
+      DATABASE_CONNECTION_CLIENT_NAME: evolution_thayse
       DATABASE_SAVE_DATA_INSTANCE: "true"
       DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
       DATABASE_SAVE_MESSAGE_UPDATE: "true"
@@ -140,7 +139,6 @@ services:
       CACHE_REDIS_ENABLED: "true"
       CACHE_REDIS_URI: redis://evolution-redis:6380/1
       CACHE_REDIS_PREFIX_KEY: evolution
-      # Obrigatório no container (Carol usa o mesmo trio). Sem isso Baileys timeout / pairingCode null.
       CONFIG_SESSION_PHONE_CLIENT: ${CONFIG_SESSION_PHONE_CLIENT:-Chrome}
       CONFIG_SESSION_PHONE_NAME: ${CONFIG_SESSION_PHONE_NAME:-Chrome}
       CONFIG_SESSION_PHONE_VERSION: ${CONFIG_SESSION_PHONE_VERSION:-2.3000.1037170828}
@@ -149,12 +147,12 @@ services:
     volumes:
       - evolution_instances:/evolution/instances
     networks:
-      - sabrina
+      - thayse
 
-  # HTTPS + reverse proxy (domínio → nginx/Vite; /api já é same-origin no nginx)
+  # HTTPS + reverse proxy (domínio → nginx/Vite; /api already same-origin no nginx)
   caddy:
     image: caddy:2-alpine
-    container_name: sabrina-decker-caddy
+    container_name: thayse-soek-caddy
     restart: unless-stopped
     depends_on:
       - web
@@ -169,11 +167,11 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      - sabrina
+      - thayse
 
 networks:
-  sabrina:
-    name: sabrina-net
+  thayse:
+    name: thayse-net
     driver: bridge
 
 volumes:

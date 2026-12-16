@@ -54,7 +54,7 @@ function statusBody() {
     connected,
     status: connected ? 'conectado' : 'desconectado',
     state: connected ? 'open' : 'close',
-    instance: 'sabrina-decker',
+    instance: 'thayse-soek',
     detail: connected ? null : 'Aguardando leitura do QR',
     phone: connected ? '5511987654321' : null,
   }
@@ -67,7 +67,7 @@ function qrBody() {
       connected: true,
       status: 'conectado',
       state: 'open',
-      instance: 'sabrina-decker',
+      instance: 'thayse-soek',
       qrBase64: null,
       pairingCode: null,
       detail: 'WhatsApp já conectado',
@@ -78,7 +78,7 @@ function qrBody() {
     connected: false,
     status: 'desconectado',
     state: 'connecting',
-    instance: 'sabrina-decker',
+    instance: 'thayse-soek',
     qrBase64: tinyPng,
     pairingCode: 'SABR1NA',
     detail: null,
@@ -93,7 +93,7 @@ const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0]
 
   if (url === '/api/health') {
-    return json(res, 200, { status: 'ok', app: 'sabrina-decker-mock' })
+    return json(res, 200, { status: 'ok', app: 'thayse-soek-mock' })
   }
 
   if (url === '/api/auth/login' && req.method === 'POST') {
@@ -145,7 +145,7 @@ const server = http.createServer((req, res) => {
           connected: true,
           status: 'conectado',
           state: 'open',
-          instance: 'sabrina-decker',
+          instance: 'thayse-soek',
           qrBase64: null,
           pairingCode: null,
           detail: 'WhatsApp já conectado',
@@ -158,7 +158,7 @@ const server = http.createServer((req, res) => {
         connected: false,
         status: 'desconectado',
         state: 'connecting',
-        instance: 'sabrina-decker',
+        instance: 'thayse-soek',
         qrBase64: null,
         pairingCode,
         detail: null,

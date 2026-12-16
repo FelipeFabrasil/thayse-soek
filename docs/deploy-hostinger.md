@@ -1,4 +1,4 @@
-# Deploy Sabrina Decker Nails — Hostinger VPS
+# Deploy Thayse Soek — Hostinger VPS
 
 Guia em PT-BR para colocar o app **inteiro** (Vite/React + Spring Boot + Postgres + Evolution/WhatsApp) no ar em um VPS Hostinger com Ubuntu e SSH.
 
@@ -43,9 +43,9 @@ Internet → Caddy :443 (HTTPS)
 Portas **públicas**: só `22` (SSH), `80` e `443`.  
 Postgres, Redis e Evolution **não** ficam expostos na internet.
 
-Login é **somente da dona** (Sabrina). Clientes não autenticam no sistema.
+Login é **somente da dona** (Thayse). Clientes não autenticam no sistema.
 
-**WhatsApp:** use uma instância Evolution **própria** (`EVOLUTION_INSTANCE=sabrina-decker`). Não reutilize a instância da Carol / Estética Deichmann.
+**WhatsApp:** use uma instância Evolution **própria** (`EVOLUTION_INSTANCE=thayse-soek`). Não reutilize instâncias de outros apps.
 
 ---
 
@@ -61,7 +61,7 @@ Login é **somente da dona** (Sabrina). Clientes não autenticam no sistema.
 
 ```bash
 # no seu PC (macOS / Linux / Git Bash)
-ssh-keygen -t ed25519 -C "felipe-hostinger-sabrina"
+ssh-keygen -t ed25519 -C "felipe-hostinger-thayse"
 # cole a chave .pub no hPanel → VPS → SSH keys
 ```
 
@@ -114,8 +114,8 @@ usermod -aG sudo,docker felipe
 
 ```bash
 cd /opt
-git clone https://github.com/FelipeFabrasil/sabrina-decker.git
-cd sabrina-decker
+git clone https://github.com/FelipeFabrasil/thayse-soek.git
+cd thayse-soek
 ```
 
 Repo privado: use um **Personal Access Token** do GitHub no lugar da senha (não cole o token em chat/PR). Preferível: **deploy key** só-leitura no GitHub.
@@ -137,12 +137,12 @@ Preencha **obrigatoriamente**:
 | `POSTGRES_PASSWORD` | senha forte só do banco do app |
 | `JWT_SECRET` | `openssl rand -hex 32` |
 | `OWNER_USERNAME` | `thayse` (login só com usuário + senha; sem email) |
-| `DEV_USERNAME` | `Felipe Fabrasil` (segundo admin, seed sem senha). Vazio = não cria |
-| `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” (por username) |
-| `CORS_ALLOWED_ORIGINS` | `https://agenda.seudominio.com.br` |
+| `DEV_USERNAME` | opcional (segundo admin). Vazio = não cria |
+| `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” |
+| `CORS_ALLOWED_ORIGINS` | `https://agenda.seudominio.com.br` (mesmo host do `DOMAIN`) |
 | `EVOLUTION_API_KEY` | `openssl rand -hex 32` |
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
-| `EVOLUTION_INSTANCE` | `sabrina-decker` (**não** reutilizar a da Carol) |
+| `EVOLUTION_INSTANCE` | `thayse-soek` (**instância dedicada**) |
 
 **Não** defina `OWNER_PASSWORD` em produção. O seed cria a dona **sem senha**; no primeiro acesso ela usa `OWNER_INVITE_CODE` e escolhe a senha. O mesmo código serve para **Esqueci minha senha** (informa o username). Logada, ela pode trocar em **Conta**.
 
@@ -171,7 +171,7 @@ O Caddy só emite o certificado Let’s Encrypt se o DNS já apontar para a VPS 
 
 ## 6. Subir a stack
 
-Na raiz do repo (`/opt/sabrina-decker`):
+Na raiz do repo (`/opt/thayse-soek`):
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
@@ -196,7 +196,7 @@ Se a imagem JRE não tiver `wget`, teste pelo Caddy depois do DNS:
 
 ```bash
 curl -sS https://SEU_DOMINIO/api/health
-# esperado: {"status":"ok","app":"sabrina-decker"}
+# esperado: {"status":"ok","app":"thayse-soek"}
 ```
 
 Site: `https://SEU_DOMINIO` → tela de login da dona. No 1º acesso: usuário `thayse` → código de convite (`OWNER_INVITE_CODE`) → criar senha.
@@ -205,30 +205,28 @@ Site: `https://SEU_DOMINIO` → tela de login da dona. No 1º acesso: usuário `
 
 ## 7. Parear WhatsApp (Evolution)
 
-A dona pareia pelo app (**Conta → Conectar WhatsApp** ou menu **WhatsApp**). O backend cria/usa só a instância `EVOLUTION_INSTANCE` (padrão `sabrina-decker`) e **nunca** altera outras instâncias no mesmo host Evolution (ex.: Carol).
+A dona pareia pelo app (**Conta → Conectar WhatsApp** ou menu **WhatsApp**). O backend cria/usa só a instância `EVOLUTION_INSTANCE` (padrão `thayse-soek`).
 
 ### 7.1 Variáveis no `.env`
 
 | Variável | Valor típico |
 |----------|--------------|
 | `EVOLUTION_ENABLED` | `true` |
-| `EVOLUTION_INSTANCE` | `sabrina-decker` |
+| `EVOLUTION_INSTANCE` | `thayse-soek` |
 | `EVOLUTION_API_KEY` | mesma chave do Evolution (sem colar no frontend) |
-| `EVOLUTION_BASE_URL` | **prefira** o Evolution deste compose: `http://evolution-api:8081` (não mexe na Carol) |
+| `EVOLUTION_BASE_URL` | `http://evolution-api:8081` (compose deste repo) |
 | `EVOLUTION_SERVER_URL` | alinhada ao `SERVER_URL` do container Evolution |
-| `CONFIG_SESSION_PHONE_CLIENT` | `Chrome` (igual Carol; oficial na v2.3.x) |
+| `CONFIG_SESSION_PHONE_CLIENT` | `Chrome` |
 | `CONFIG_SESSION_PHONE_NAME` | `Chrome` |
-| `CONFIG_SESSION_PHONE_VERSION` | ex. `2.3000.1037170828` (Carol ainda define; na 2.3.1+ pode ser ignorada — confira com `docker exec sabrina-evolution-api env \| grep PHONE`) |
+| `CONFIG_SESSION_PHONE_VERSION` | ex. `2.3000.1037170828` (confira com `docker exec thayse-evolution-api env \| grep PHONE`) |
 
-Imagem Evolution neste compose: `evoapicloud/evolution-api:v2.3.8` (dedicada). No boot o Prisma aplica migrações no Postgres interno (`evolution_postgres_data`); backup opcional antes do upgrade 2.2.3 → 2.3.8. Recrie o container com `--force-recreate` para as envs `PHONE_*` entrarem de fato.
-
-**Risco Carol:** este compose **não** altera a Evolution da Carol. Se `EVOLUTION_BASE_URL` apontar para um host compartilhado com `estetica-deichmann`, **não** reinicie/atualize esse host sem combinar.
+Imagem Evolution neste compose: `evoapicloud/evolution-api:v2.3.8` (dedicada). Recrie o container com `--force-recreate` para as envs `PHONE_*` entrarem de fato.
 
 ### 7.2 No app (recomendado)
 
-Link direto (após login): `https://SEU_DOMINIO/whatsapp` (se não estiver logada, o login volta para essa tela).
+Link direto (após login): `https://SEU_DOMINIO/whatsapp`.
 
-**No celular (preferido — mesmo aparelho):**
+**No celular (preferido):**
 
 1. Abra o link → **Conectar pelo celular (código)**.
 2. Digite o WhatsApp (DDD + número) → **Gerar código**.
@@ -240,11 +238,11 @@ Link direto (após login): `https://SEU_DOMINIO/whatsapp` (se não estiver logad
 ### 7.3 Fallback CLI (só se a tela falhar)
 
 ```bash
-cd /opt/sabrina-decker
+cd /opt/thayse-soek
 export EVOLUTION_API_KEY="$(grep '^EVOLUTION_API_KEY=' .env | cut -d= -f2-)"
 export INSTANCE="$(grep '^EVOLUTION_INSTANCE=' .env | cut -d= -f2-)"
 
-docker run --rm --network sabrina-net curlimages/curl:8.5.0 \
+docker run --rm --network thayse-net curlimages/curl:8.5.0 \
   -s -X POST "http://evolution-api:8081/instance/create" \
   -H "apikey: ${EVOLUTION_API_KEY}" \
   -H "Content-Type: application/json" \
@@ -253,7 +251,7 @@ docker run --rm --network sabrina-net curlimages/curl:8.5.0 \
 
 ### 7.4 Lembretes automáticos (~24h)
 
-Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` na janela `REMINDER_HOURS_BEFORE` (padrão **24h**), sem duplicar (`reminderSentAt`). Se o WhatsApp estiver desconectado, o envio falha com aviso claro e **não** marca `reminderSentAt`.
+Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` na janela `REMINDER_HOURS_BEFORE` (padrão **24h**), sem duplicar (`reminderSentAt`).
 
 ---
 
@@ -263,7 +261,7 @@ Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` 
 2. [ ] 1º acesso da dona: `OWNER_USERNAME` (`thayse`) + `OWNER_INVITE_CODE` → ela cria a senha  
 3. [ ] Clientes, serviços e agenda ok  
 4. [ ] WhatsApp pareado; teste de lembrete ok  
-5. [ ] Avisar Sabrina do **endereço** (favoritos / atalho no celular)  
+5. [ ] Avisar Thayse do **endereço** (favoritos / atalho no celular)  
 6. [ ] Backup do Postgres configurado (seção 11)
 
 ---
@@ -278,16 +276,14 @@ Com a instância conectada, o job envia lembretes para agendamentos `SCHEDULED` 
 
 ## 10. Sem domínio / só IP (teste)
 
-Para validar Docker antes do DNS:
-
 ```bash
 # sobe tudo menos o Caddy
 docker compose -f docker-compose.prod.yml up -d --build \
   postgres api web evolution-postgres evolution-redis evolution-api
 
 # publica o nginx temporariamente (só para teste; feche depois)
-docker compose -f docker-compose.prod.yml run -d --name sabrina-web-tmp \
-  -p 8088:80 --network sabrina-net \
+docker compose -f docker-compose.prod.yml run -d --name thayse-web-tmp \
+  -p 8088:80 --network thayse-net \
   web
 ```
 
@@ -298,7 +294,7 @@ Acesse `http://SEU_IP:8088`, libere `8088/tcp` no UFW só enquanto testa, depois
 ## 11. Operação do dia a dia
 
 ```bash
-cd /opt/sabrina-decker
+cd /opt/thayse-soek
 
 # status
 docker compose -f docker-compose.prod.yml ps
@@ -309,45 +305,24 @@ docker compose -f docker-compose.prod.yml logs -f --tail=100 api web evolution-a
 # atualizar código
 git pull
 
-# VPS atual (nginx temporário sabrina-web-tmp): rebuild API + web, sem Caddy
-docker compose -f docker-compose.prod.yml up -d --build api
-docker compose -f docker-compose.prod.yml up -d --build web
-docker rm -f sabrina-web-tmp
-docker compose -f docker-compose.prod.yml run -d --name sabrina-web-tmp \
-  -p 127.0.0.1:3090:80 --network sabrina-net web
-
-# Stack completa com Caddy (quando o cutover HTTPS estiver ativo):
-# docker compose -f docker-compose.prod.yml up -d --build
+# rebuild API + web
+docker compose -f docker-compose.prod.yml up -d --build api web
 
 # Conferir usuários admin (só leitura)
 docker compose -f docker-compose.prod.yml exec -T postgres \
-  psql -U sabrina -d sabrina_decker -c \
+  psql -U thayse -d thayse_soek -c \
   "SELECT id, username, name,
           (password_hash IS NULL) AS sem_senha,
           must_change_password
      FROM owner_users
     ORDER BY id;"
 
-# Fallback se o seed não criou o segundo admin (não mexe na Sabrina; sem senha)
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  psql -U sabrina -d sabrina_decker -v ON_ERROR_STOP=1 -c \
-  "INSERT INTO owner_users (username, name, email, password_hash, must_change_password, created_at)
-   SELECT 'Felipe Fabrasil', 'Felipe Fabrasil', 'dev@thayse-soek.local', NULL, TRUE, NOW()
-    WHERE NOT EXISTS (
-      SELECT 1 FROM owner_users
-       WHERE lower(username) = lower('Felipe Fabrasil')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM owner_users
-       WHERE lower(email) = lower('dev@thayse-soek.local')
-    );"
-
 # backup rápido do Postgres do app
 docker compose -f docker-compose.prod.yml exec -T postgres \
-  pg_dump -U sabrina -d sabrina_decker -F c > backup-$(date +%F).dump
+  pg_dump -U thayse -d thayse_soek -F c > backup-$(date +%F).dump
 ```
 
-Guarde backups fora da VPS (PC ou object storage). Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POSTGRES_DB` no `.env`.
+Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POSTGRES_DB` no `.env`.
 
 ---
 
@@ -355,14 +330,14 @@ Guarde backups fora da VPS (PC ou object storage). Ajuste `-U` / banco se mudou 
 
 | Sintoma | O que checar |
 |---------|----------------|
-| Caddy não sobe / sem HTTPS | DNS A aponta para o IP? Portas 80/443 no UFW? `DOMAIN` correto no `.env`? `docker logs sabrina-decker-caddy` |
-| Site abre, `/api` 502 | `docker logs sabrina-decker-api`; API ainda buildando? Postgres healthy? |
+| Caddy não sobe / sem HTTPS | DNS A aponta para o IP? Portas 80/443 no UFW? `DOMAIN` correto no `.env`? `docker logs thayse-soek-caddy` |
+| Site abre, `/api` 502 | `docker logs thayse-soek-api`; API ainda buildando? Postgres healthy? |
 | API não conecta no banco | `POSTGRES_PASSWORD` igual no `.env`? Container `postgres` up? Profile `postgres` ativo? |
-| WhatsApp stub | `EVOLUTION_ENABLED=true` e as três `EVOLUTION_*` no `.env`? `docker compose ... up -d` de novo após editar `.env` |
-| QR conecta no número da Carol | Instância errada — use `EVOLUTION_INSTANCE=sabrina-decker` e celular da Sabrina |
+| WhatsApp stub | `EVOLUTION_ENABLED=true` e as três `EVOLUTION_*` no `.env`? Recrie após editar `.env` |
+| QR no número errado | Confirme `EVOLUTION_INSTANCE=thayse-soek` e o celular da Thayse |
 | QR não conecta | IPv4 ok na VPS; recreate Evolution; apague instância e crie de novo |
 | Pouca RAM / OOM | Suba o plano VPS; reduza `JAVA_OPTS`; `docker stats` |
-| Clone privado falhou | PAT ou deploy key; não use senha da conta GitHub |
+| Clone privado falhou | PAT ou deploy key |
 
 ---
 
@@ -371,11 +346,17 @@ Guarde backups fora da VPS (PC ou object storage). Ajuste `-U` / banco se mudou 
 - [ ] VPS Ubuntu + SSH root + IP
 - [ ] UFW: 22, 80, 443
 - [ ] Docker instalado
-- [ ] Repo clonado em `/opt/sabrina-decker`
+- [ ] Repo clonado em `/opt/thayse-soek`
 - [ ] `.env` preenchido a partir de `.env.production.example` (sem senhas de demo)
 - [ ] DNS A → IP da VPS
 - [ ] `docker compose -f docker-compose.prod.yml up -d --build`
-- [ ] Evolution pareada (instância **Sabrina**) + teste WhatsApp
+- [ ] Evolution pareada (instância **thayse-soek**) + teste WhatsApp
 - [ ] Lembretes 24h conferidos / monitor opcional
 
 Segredos **nunca** vão no Git. O arquivo `.env` já está no `.gitignore`.
+
+---
+
+## Pendências técnicas (não bloqueiam o deploy)
+
+- Pacote Java ainda é `com.sabrinadecker.scheduling` (herdado). Renomear para `com.thaysesoek` é refactor grande (imports, tests, pom) — pode ser feito depois do go-live sem impacto operacional se containers/DB/CORS/Evolution já estiverem com nomes Thayse.

@@ -14,8 +14,8 @@
     <groupId>com.sabrinadecker</groupId>
     <artifactId>scheduling</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>sabrina-decker-scheduling</name>
-    <description>API de agendamento — Sabrina Decker</description>
+    <name>thayse-soek-scheduling</name>
+    <description>API de agendamento — Thayse Soek (pacote Java ainda com.sabrinadecker — rename pendente)</description>
 
     <properties>
         <java.version>21</java.version>

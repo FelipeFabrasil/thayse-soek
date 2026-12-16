@@ -244,7 +244,7 @@ public class EvolutionWhatsAppClient {
 
         throw new EvolutionClientException(
                 "Código de pareamento não veio da Evolution. Confira CONFIG_SESSION_PHONE_VERSION"
-                        + " no Evolution da Sabrina, toque em Gerar código de novo, ou use QR no"
+                        + " no Evolution da Thayse, toque em Gerar código de novo, ou use QR no"
                         + " computador.",
                 lastError);
     }

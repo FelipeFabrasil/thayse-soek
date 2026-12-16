@@ -35,7 +35,7 @@ public class PriceCatalogPdfService {
     private static final Color ACCENT = new Color(0xf4, 0xac, 0xac);
     private static final Color BLUSH = new Color(0xfc, 0xe8, 0xea);
     private static final Color MUTED = new Color(0x5c, 0x55, 0x56);
-    private static final String LOGO_PATH = "brand/sabrina-decker-logo.jpg";
+    private static final String LOGO_PATH = "brand/thayse-soek-logo.jpg";
     private static final NumberFormat BRL =
             NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
 

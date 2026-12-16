@@ -94,7 +94,7 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | `JWT_SECRET` | Segredo HMAC JWT (≥32 chars) | valor de exemplo |
 | `JWT_EXPIRATION_MS` | Validade do token | `86400000` |
 | `CORS_ALLOWED_ORIGINS` | Origins permitidas | `http://localhost:5173,...` |
-| `DATABASE_URL` | JDBC URL | H2 file `./data/sabrina-decker` |
+| `DATABASE_URL` | JDBC URL | H2 file `./data/thayse-soek` |
 | `DATABASE_USERNAME` | Usuário DB | `sa` |
 | `DATABASE_PASSWORD` | Senha DB | vazio |
 | `DATABASE_DRIVER` | Driver JDBC | `org.h2.Driver` |
@@ -145,9 +145,9 @@ Com `EVOLUTION_ENABLED=false` (padrão), confirmação de lote e send-reminder *
 
 ```bash
 export SPRING_PROFILES_ACTIVE=postgres
-export DATABASE_URL=jdbc:postgresql://localhost:5432/sabrina_decker
-export DATABASE_USERNAME=sabrina
-export DATABASE_PASSWORD=sabrina
+export DATABASE_URL=jdbc:postgresql://localhost:5432/thayse_soek
+export DATABASE_USERNAME=thayse
+export DATABASE_PASSWORD=thayse
 cd backend && mvn spring-boot:run
 ```
 
