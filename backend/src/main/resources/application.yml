@@ -40,7 +40,8 @@ app:
     dev-username: ${DEV_USERNAME:}
     dev-name: ${DEV_NAME:}
   cors:
-    # Patterns for local preview tunnels (*). Production should set CORS_ALLOWED_ORIGINS to the real site only.
+    # Exact origins and/or patterns (*). Prod sslip: https://thayse-soek.187-4-209-52.sslip.io
+    # (or https://*.sslip.io). Entries with * → patterns; without → setAllowedOrigins.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://*.trycloudflare.com,https://*.loca.lt,https://*.lhr.life,https://*.app.lhr.life,https://*.serveousercontent.com}
   evolution:
     base-url: ${EVOLUTION_BASE_URL:}

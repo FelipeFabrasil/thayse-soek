@@ -3,6 +3,7 @@ package com.sabrinadecker.scheduling.config;
 import com.sabrinadecker.scheduling.security.JwtAuthenticationFilter;
 import com.sabrinadecker.scheduling.security.RestAccessDeniedHandler;
 import com.sabrinadecker.scheduling.security.RestAuthenticationEntryPoint;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -80,12 +81,27 @@ public class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origins}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+        List<String> exact = new ArrayList<>();
+        List<String> patterns = new ArrayList<>();
+        Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
-                .toList();
-        // Patterns allow cloudflared quick-tunnel hosts without restarting on each URL.
-        config.setAllowedOriginPatterns(origins);
+                .map(s -> s.endsWith("/") ? s.substring(0, s.length() - 1) : s)
+                .forEach(origin -> {
+                    // Exact origins → setAllowedOrigins (reliable with dotted hosts like sslip.io).
+                    // Wildcards (*) → setAllowedOriginPatterns (tunnels / https://*.sslip.io).
+                    if (origin.contains("*")) {
+                        patterns.add(origin);
+                    } else {
+                        exact.add(origin);
+                    }
+                });
+        if (!exact.isEmpty()) {
+            config.setAllowedOrigins(exact);
+        }
+        if (!patterns.isEmpty()) {
+            config.setAllowedOriginPatterns(patterns);
+        }
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

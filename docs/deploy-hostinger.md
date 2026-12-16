@@ -144,7 +144,7 @@ Preencha **obrigatoriamente**:
 | `OWNER_USERNAME` | `thayse` (login só com usuário + senha; sem email) |
 | `DEV_USERNAME` | opcional (segundo admin). Vazio = não cria |
 | `OWNER_INVITE_CODE` | `openssl rand -hex 16` — código do 1º acesso / “esqueci a senha” |
-| `CORS_ALLOWED_ORIGINS` | `https://thayse-soek.187-4-209-52.sslip.io` (sem porta se HTTPS na 443) |
+| `CORS_ALLOWED_ORIGINS` | Exato: `https://thayse-soek.187-4-209-52.sslip.io` (sem porta). Ou pattern `https://*.sslip.io` (1 label; multi-nível sslip → preferir exato) |
 | `EVOLUTION_API_KEY` | `openssl rand -hex 32` |
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
 | `EVOLUTION_INSTANCE` | `thayse-soek` (**instância dedicada**) |
@@ -219,7 +219,7 @@ proxy_set_header X-Forwarded-Host $host;
 proxy_pass http://127.0.0.1:8090;
 ```
 
-CSRF da API já está **desligado** (`SecurityConfig`). 403 no browser em `/api/auth/*` costuma ser **CORS** (Origin ≠ `CORS_ALLOWED_ORIGINS`).
+CSRF da API já está **desligado** (`SecurityConfig`). Body `Invalid CORS request` = Spring CORS (não CSRF). Origins **sem** `*` usam `setAllowedOrigins`; com `*` usam `setAllowedOriginPatterns`. No nginx host, envie `X-Forwarded-Proto $scheme` (https).
 
 ### 6.2 Alternativas
 
