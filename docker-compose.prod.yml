@@ -5,9 +5,8 @@
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
 # Rede interna: web (nginx) → api:8080 · api → postgres / evolution-api:8081
-# Público (standalone): só Caddy (80/443). Postgres e Redis NÃO são publicados.
-# Se a porta 80 já estiver com a Sabrina: use docker-compose.behind-sabrina.yml
-# (Caddy da Sabrina → thayse-soek-web). Ver docs/deploy-hostinger.md § “Compartilhar Caddy”.
+# Público: Caddy da Thayse em 8080 (HTTP) + 8443 (HTTPS) — 80/443 ficam com a Sabrina.
+# URL: https://<DOMAIN>:8443  ·  CORS deve incluir a porta (:8443).
 
 services:
   postgres:
@@ -49,7 +48,7 @@ services:
       OWNER_PASSWORD: "${OWNER_PASSWORD:-}"
       DEV_USERNAME: "${DEV_USERNAME:-}"
       DEV_NAME: "${DEV_NAME:-}"
-      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-https://${DOMAIN}}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-https://${DOMAIN}:8443}"
       JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
       H2_CONSOLE_ENABLED: "false"
       EVOLUTION_ENABLED: ${EVOLUTION_ENABLED:-true}
@@ -151,7 +150,7 @@ services:
     networks:
       - thayse
 
-  # HTTPS + reverse proxy (domínio → nginx/Vite; /api already same-origin no nginx)
+  # HTTPS próprio (portas 8080/8443 — não conflita com Sabrina em 80/443)
   caddy:
     image: caddy:2-alpine
     container_name: thayse-soek-caddy
@@ -159,9 +158,8 @@ services:
     depends_on:
       - web
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "8080:8080"
+      - "8443:8443"
     environment:
       DOMAIN: "${DOMAIN:?set DOMAIN in .env}"
     volumes:

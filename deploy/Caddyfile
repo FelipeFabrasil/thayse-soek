@@ -1,11 +1,22 @@
-# Proxy HTTPS para o nginx (Vite estático; /api → Spring na rede Docker).
-# Variável DOMAIN vem do docker-compose.prod.yml / .env
-# Ex. Thayse (sslip.io): DOMAIN=thayse-soek.187-4-209-52.sslip.io
+# Caddy próprio da Thayse em portas alternativas (80/443 da VPS = Sabrina).
+# Host: 8080 → HTTP, 8443 → HTTPS. URL: https://{$DOMAIN}:8443
 #
-# Se a porta 80 já for da Sabrina, NÃO use este Caddy: use
-# docker-compose.behind-sabrina.yml e o site no Caddyfile da Sabrina.
+# tls internal: Let's Encrypt precisa de 80/443 públicos; com Sabrina nessas
+# portas usamos certificado interno (aviso no browser na 1ª visita).
 
-{$DOMAIN} {
+{
+	http_port 8080
+	https_port 8443
+	# Evita tentar ACME em :80/:443 (ocupados pela Sabrina).
+	auto_https disable_redirects
+}
+
+{$DOMAIN}:8443 {
+	tls internal
 	encode gzip
 	reverse_proxy web:80
+}
+
+http://{$DOMAIN}:8080 {
+	redir https://{$DOMAIN}:8443{uri} permanent
 }
