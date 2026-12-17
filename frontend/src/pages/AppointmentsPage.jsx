@@ -17,6 +17,7 @@ import {
   toInputDate,
   weekdayShort,
 } from '../lib/format'
+import { agendaHref, appointmentEditHref, appointmentNewHref } from '../lib/nav'
 
 function cardTone(status, index) {
   if (status === 'COMPLETED') return 'completed'
@@ -331,7 +332,7 @@ export default function AppointmentsPage() {
                       {cell.getDate()}
                     </button>
                     <Link
-                      to={`/agenda/novo?data=${key}`}
+                      to={appointmentNewHref({ date: key, vista })}
                       className="month-add"
                       aria-label={`Novo em ${key}`}
                     >
@@ -344,8 +345,8 @@ export default function AppointmentsPage() {
                         key={a.id}
                         to={
                           a.status === 'CANCELLED'
-                            ? `/agenda?data=${key}`
-                            : `/agenda/${a.id}/editar`
+                            ? agendaHref({ date: key, vista })
+                            : appointmentEditHref(a.id, { date: key, vista })
                         }
                         className={`month-chip ${
                           a.status === 'CANCELLED'
@@ -380,7 +381,11 @@ export default function AppointmentsPage() {
         dayItems.length === 0 ? (
           <EmptyState
             message="Nenhum horário neste dia"
-            action={<ButtonLink href={`/agenda/novo?data=${toInputDate(current)}`}>Novo agendamento</ButtonLink>}
+            action={
+              <ButtonLink href={appointmentNewHref({ date: toInputDate(current), vista })}>
+                Novo agendamento
+              </ButtonLink>
+            }
           />
         ) : (
           <>
@@ -425,7 +430,13 @@ export default function AppointmentsPage() {
                         </span>
                         {item.status === 'SCHEDULED' ? (
                           <>
-                            <ButtonLink href={`/agenda/${item.id}/editar`} variant="secondary">
+                            <ButtonLink
+                              href={appointmentEditHref(item.id, {
+                                date: toInputDate(current),
+                                vista,
+                              })}
+                              variant="secondary"
+                            >
                               Editar / mover
                             </ButtonLink>
                             <Button variant="secondary" onClick={() => handleReminder(item.id)}>
@@ -473,7 +484,10 @@ export default function AppointmentsPage() {
                   <button type="button" onClick={() => setDate(day, 'dia')}>
                     {weekdayShort(day)} {day.getDate()}
                   </button>
-                  <Link to={`/agenda/novo?data=${key}`} style={{ color: 'var(--accent)', fontWeight: 500 }}>
+                  <Link
+                    to={appointmentNewHref({ date: key, vista })}
+                    style={{ color: 'var(--accent)', fontWeight: 500 }}
+                  >
                     +
                   </Link>
                 </div>
@@ -481,7 +495,11 @@ export default function AppointmentsPage() {
                 {appts.map((a, i) => (
                   <Link
                     key={a.id}
-                    to={a.status === 'CANCELLED' ? `/agenda?data=${key}` : `/agenda/${a.id}/editar`}
+                    to={
+                      a.status === 'CANCELLED'
+                        ? agendaHref({ date: key, vista })
+                        : appointmentEditHref(a.id, { date: key, vista })
+                    }
                     className={`week-chip ${
                       a.status === 'CANCELLED' ? 'cancelled' : ['tone-a', 'tone-b', 'tone-c'][i % 3]
                     }`}
@@ -519,7 +537,7 @@ export default function AppointmentsPage() {
       ) : null}
 
       <Link
-        to={`/agenda/novo?data=${toInputDate(current)}`}
+        to={appointmentNewHref({ date: toInputDate(current), vista })}
         className="agenda-fab"
         aria-label="Novo agendamento"
       >

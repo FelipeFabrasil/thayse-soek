@@ -16,6 +16,7 @@ import {
   weekdayShort,
   whatsappShareUrl,
 } from '../lib/format'
+import { agendaHref } from '../lib/nav'
 
 const TIME_OPTIONS = Array.from({ length: 28 }, (_, i) => {
   const hour = 7 + Math.floor(i / 2)
@@ -59,6 +60,9 @@ export default function AppointmentFormPage() {
   const [search] = useSearchParams()
   const presetDate = search.get('data') || toInputDate(new Date())
   const presetClientId = search.get('cliente') || ''
+  const returnVista = search.get('vista')
+  const goAgenda = (dateValue, navOpts) =>
+    navigate(agendaHref({ date: dateValue, vista: returnVista }), navOpts)
 
   const [clients, setClients] = useState([])
   const [services, setServices] = useState([])
@@ -315,7 +319,7 @@ export default function AppointmentFormPage() {
           notes: notes || null,
         }
         await api.updateAppointment(id, body)
-        navigate(`/agenda?data=${date}`)
+        goAgenda(date)
         return
       }
 
@@ -447,7 +451,7 @@ export default function AppointmentFormPage() {
     setInfo('')
     try {
       await api.cancelAppointment(id)
-      navigate(`/agenda?data=${date}`, {
+      goAgenda(date, {
         state: {
           batchInfo: 'Agendamento cancelado. Continua visível na agenda como histórico.',
         },
@@ -473,7 +477,7 @@ export default function AppointmentFormPage() {
     setInfo('')
     try {
       await api.deleteAppointment(id)
-      navigate(`/agenda?data=${date}`, {
+      goAgenda(date, {
         state: { batchInfo: 'Agendamento excluído.' },
       })
     } catch (err) {
@@ -565,7 +569,7 @@ export default function AppointmentFormPage() {
       <div className="form-shell agenda-surface animate-rise">
         <div className="form-shell-top">
           <Link
-            to={`/agenda?data=${savedBatch.firstDate}`}
+            to={agendaHref({ date: savedBatch.firstDate, vista: returnVista })}
             className="close-btn"
             aria-label="Fechar"
           >
@@ -622,7 +626,7 @@ export default function AppointmentFormPage() {
               ABRIR NO WHATSAPP
             </a>
             <Link
-              to={`/agenda?data=${savedBatch.firstDate}`}
+              to={agendaHref({ date: savedBatch.firstDate, vista: returnVista })}
               className="btn btn-ghost btn-pill"
             >
               Ir para a agenda
@@ -636,7 +640,11 @@ export default function AppointmentFormPage() {
   return (
     <div className="form-shell form-shell-wide agenda-surface animate-rise">
       <div className="form-shell-top">
-        <Link to={`/agenda?data=${editorDate}`} className="close-btn" aria-label="Fechar">
+        <Link
+          to={agendaHref({ date: editorDate, vista: returnVista })}
+          className="close-btn"
+          aria-label="Fechar"
+        >
           ×
         </Link>
         <h1>{isEdit ? 'EDITAR AGENDAMENTO' : 'MARCAR HORÁRIOS'}</h1>

@@ -1,11 +1,25 @@
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { BrandMark } from '../components/BrandMark'
 import { useAuth } from '../AuthContext'
+import { agendaHref } from '../lib/nav'
+
+function backHref(pathname, searchParams) {
+  // From novo/editar (or any /agenda/… child), return to the same agenda view.
+  if (pathname.startsWith('/agenda/')) {
+    return agendaHref({
+      date: searchParams.get('data'),
+      vista: searchParams.get('vista'),
+    })
+  }
+  return '/'
+}
 
 export default function AdminLayout() {
   const { user, logout } = useAuth()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
   const isHome = location.pathname === '/'
+  const backTo = backHref(location.pathname, searchParams)
 
   return (
     <div className="app-frame">
@@ -32,7 +46,7 @@ export default function AdminLayout() {
 
       <main className="app-main">
         {!isHome ? (
-          <Link to="/" className="back-link">
+          <Link to={backTo} className="back-link">
             <span aria-hidden>←</span>
             Voltar
           </Link>
