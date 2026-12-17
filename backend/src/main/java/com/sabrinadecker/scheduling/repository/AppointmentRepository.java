@@ -11,6 +11,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
+    boolean existsByClientId(Long clientId);
+
+    boolean existsByServiceId(Long serviceId);
+
     @Query("""
             select a from Appointment a
             join fetch a.client

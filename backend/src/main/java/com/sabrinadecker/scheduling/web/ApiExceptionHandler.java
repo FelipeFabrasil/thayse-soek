@@ -2,6 +2,7 @@ package com.sabrinadecker.scheduling.web;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -49,8 +50,12 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Unique constraints (e.g. services.name) must not fall through to /error — that path used to
-     * require JWT and the SPA treated the resulting 401 as "session expired".
+     * Data-integrity failures must not fall through to {@code /error} (that path used to require
+     * JWT and the SPA treated the resulting 401 as "session expired").
+     *
+     * <p>Unique violations and foreign-key (in-use) violations both become HTTP 409, but with
+     * distinct messages — a catch-all "Já existe…" was incorrectly shown on DELETE of clients /
+     * services still referenced by appointments.
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
@@ -58,6 +63,34 @@ public class ApiExceptionHandler {
                 .body(Map.of(
                         "timestamp", Instant.now().toString(),
                         "status", 409,
-                        "error", "Já existe um registro com estes dados"));
+                        "error", conflictMessage(ex)));
+    }
+
+    static String conflictMessage(DataIntegrityViolationException ex) {
+        String details = exceptionText(ex).toLowerCase(Locale.ROOT);
+        if (isForeignKeyViolation(details)) {
+            return "Registro em uso e não pode ser excluído";
+        }
+        return "Já existe um registro com estes dados";
+    }
+
+    private static boolean isForeignKeyViolation(String details) {
+        return details.contains("foreign key")
+                || details.contains("referential integrity")
+                || details.contains("23503")
+                || details.contains("fk_")
+                || details.contains("still referenced");
+    }
+
+    private static String exceptionText(Throwable ex) {
+        StringBuilder sb = new StringBuilder();
+        Throwable current = ex;
+        while (current != null) {
+            if (current.getMessage() != null) {
+                sb.append(' ').append(current.getMessage());
+            }
+            current = current.getCause();
+        }
+        return sb.toString();
     }
 }

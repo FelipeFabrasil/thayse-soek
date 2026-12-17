@@ -1,6 +1,7 @@
 package com.sabrinadecker.scheduling.service;
 
 import com.sabrinadecker.scheduling.domain.ServiceOffering;
+import com.sabrinadecker.scheduling.repository.AppointmentRepository;
 import com.sabrinadecker.scheduling.repository.ServiceOfferingRepository;
 import com.sabrinadecker.scheduling.web.dto.ServiceRequest;
 import com.sabrinadecker.scheduling.web.dto.ServiceResponse;
@@ -14,9 +15,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class ServiceOfferingService {
 
     private final ServiceOfferingRepository repository;
+    private final AppointmentRepository appointmentRepository;
 
-    public ServiceOfferingService(ServiceOfferingRepository repository) {
+    public ServiceOfferingService(
+            ServiceOfferingRepository repository, AppointmentRepository appointmentRepository) {
         this.repository = repository;
+        this.appointmentRepository = appointmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +53,11 @@ public class ServiceOfferingService {
     public void delete(Long id) {
         if (!repository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Serviço não encontrado");
+        }
+        if (appointmentRepository.existsByServiceId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Serviço possui agendamentos e não pode ser excluído");
         }
         repository.deleteById(id);
     }

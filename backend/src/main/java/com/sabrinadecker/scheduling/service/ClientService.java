@@ -1,6 +1,7 @@
 package com.sabrinadecker.scheduling.service;
 
 import com.sabrinadecker.scheduling.domain.Client;
+import com.sabrinadecker.scheduling.repository.AppointmentRepository;
 import com.sabrinadecker.scheduling.repository.ClientRepository;
 import com.sabrinadecker.scheduling.web.dto.ClientRequest;
 import com.sabrinadecker.scheduling.web.dto.ClientResponse;
@@ -14,9 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class ClientService {
 
     private final ClientRepository repository;
+    private final AppointmentRepository appointmentRepository;
 
-    public ClientService(ClientRepository repository) {
+    public ClientService(ClientRepository repository, AppointmentRepository appointmentRepository) {
         this.repository = repository;
+        this.appointmentRepository = appointmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -47,6 +50,11 @@ public class ClientService {
     public void delete(Long id) {
         if (!repository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente não encontrado");
+        }
+        if (appointmentRepository.existsByClientId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cliente possui agendamentos e não pode ser excluído");
         }
         repository.deleteById(id);
     }
