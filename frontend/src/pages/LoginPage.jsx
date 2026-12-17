@@ -107,11 +107,7 @@ export default function LoginPage() {
   }
 
   const subtitle =
-    step === 'setup'
-      ? 'Criar senha'
-      : step === 'reset'
-        ? 'Redefinir senha'
-        : 'Acesso da dona'
+    step === 'setup' ? 'Criar senha' : step === 'reset' ? 'Redefinir senha' : null
 
   return (
     <div className="login-page">
@@ -119,7 +115,7 @@ export default function LoginPage() {
         <div className="login-hero">
           <BrandMark href={null} size="login" className="animate-brand" />
           <h1 className="sr-only">Thayse Soek</h1>
-          <p className="login-sub">{subtitle}</p>
+          {subtitle ? <p className="login-sub">{subtitle}</p> : null}
         </div>
 
         {step === 'username' ? (
