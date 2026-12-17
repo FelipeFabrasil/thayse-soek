@@ -94,7 +94,13 @@ export default function ClientsPage() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('Excluir este cliente?')) return
+    if (
+      !window.confirm(
+        'Excluir este cliente e todos os agendamentos dele? Esta ação não pode ser desfeita.',
+      )
+    ) {
+      return
+    }
     try {
       await api.deleteClient(id)
       await load()

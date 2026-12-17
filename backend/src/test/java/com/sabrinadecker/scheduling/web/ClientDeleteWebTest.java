@@ -1,10 +1,11 @@
 package com.sabrinadecker.scheduling.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sabrinadecker.scheduling.domain.OwnerUser;
+import com.sabrinadecker.scheduling.repository.AppointmentRepository;
 import com.sabrinadecker.scheduling.repository.OwnerUserRepository;
 import com.sabrinadecker.scheduling.security.JwtService;
 import com.sabrinadecker.scheduling.service.AppointmentService;
@@ -52,6 +53,9 @@ class ClientDeleteWebTest {
     private AppointmentService appointmentService;
 
     @Autowired
+    private AppointmentRepository appointmentRepository;
+
+    @Autowired
     private ServiceOfferingService serviceOfferingService;
 
     @BeforeEach
@@ -76,7 +80,7 @@ class ClientDeleteWebTest {
     }
 
     @Test
-    void deleteClientWithAppointmentsReturnsClearConflict() throws Exception {
+    void deleteClientWithAppointmentsCascadesAndRemovesClient() throws Exception {
         ClientResponse client =
                 clientService.create(new ClientRequest("Com Agenda", "11988880002", null, null));
         List<ServiceResponse> services = serviceOfferingService.list();
@@ -84,19 +88,24 @@ class ClientDeleteWebTest {
         appointmentService.create(
                 new AppointmentRequest(
                         client.id(), serviceId, LocalDateTime.of(2031, 1, 15, 10, 0), null));
+        appointmentService.create(
+                new AppointmentRequest(
+                        client.id(), serviceId, LocalDateTime.of(2031, 1, 16, 10, 0), null));
 
         mockMvc.perform(
                         delete("/api/clients/" + client.id())
                                 .header("Authorization", "Bearer " + issueFreshToken()))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(
-                        jsonPath("$.error")
-                                .value("Cliente possui agendamentos e não pode ser excluído"));
+                .andExpect(status().isNoContent());
+
+        assertThat(appointmentRepository.existsByClientId(client.id())).isFalse();
+        mockMvc.perform(
+                        delete("/api/clients/" + client.id())
+                                .header("Authorization", "Bearer " + issueFreshToken()))
+                .andExpect(status().isNotFound());
     }
 
     @Test
-    void deleteClientWithCancelledAppointmentStillConflicts() throws Exception {
+    void deleteClientWithCancelledAppointmentAlsoCascades() throws Exception {
         ClientResponse client =
                 clientService.create(new ClientRequest("Cancelada", "11988880003", null, null));
         List<ServiceResponse> services = serviceOfferingService.list();
@@ -113,10 +122,9 @@ class ClientDeleteWebTest {
         mockMvc.perform(
                         delete("/api/clients/" + client.id())
                                 .header("Authorization", "Bearer " + issueFreshToken()))
-                .andExpect(status().isConflict())
-                .andExpect(
-                        jsonPath("$.error")
-                                .value("Cliente possui agendamentos e não pode ser excluído"));
+                .andExpect(status().isNoContent());
+
+        assertThat(appointmentRepository.existsByClientId(client.id())).isFalse();
     }
 
     private String issueFreshToken() {

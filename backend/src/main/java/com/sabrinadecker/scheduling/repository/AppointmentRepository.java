@@ -13,6 +13,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     boolean existsByClientId(Long clientId);
 
+    void deleteByClientId(Long clientId);
+
     boolean existsByServiceId(Long serviceId);
 
     @Query("""

@@ -51,11 +51,8 @@ public class ClientService {
         if (!repository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente não encontrado");
         }
-        if (appointmentRepository.existsByClientId(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Cliente possui agendamentos e não pode ser excluído");
-        }
+        // Cascade: remove appointments first so FK client_id does not block the client row.
+        appointmentRepository.deleteByClientId(id);
         repository.deleteById(id);
     }
 
