@@ -14,7 +14,10 @@ export default defineConfig({
         'icons/icon-512.png',
         'icons/icon-512-maskable.png',
         'icons/apple-touch-icon.png',
-        'icons/apple-touch-icon-v3.png',
+        'icons/apple-touch-icon-v4.png',
+        'icons/apple-splash-1170x2532.png',
+        'icons/apple-splash-1179x2556.png',
+        'icons/apple-splash-1290x2796.png',
       ],
       manifest: {
         name: 'Thayse Soek Lash Designer',
@@ -29,19 +32,19 @@ export default defineConfig({
         theme_color: '#f4acac',
         icons: [
           {
-            src: '/icons/icon-192.png?v=2',
+            src: '/icons/icon-192.png?v=4',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/icon-512.png?v=2',
+            src: '/icons/icon-512.png?v=4',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/icon-512-maskable.png?v=2',
+            src: '/icons/icon-512-maskable.png?v=4',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
