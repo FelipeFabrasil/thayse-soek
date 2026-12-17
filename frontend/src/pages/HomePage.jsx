@@ -18,7 +18,6 @@ export default function HomePage() {
         <BrandMark href={null} size="home" />
         <div>
           <p className="font-brand">Bem-vinda, {welcomeName}</p>
-          <p>Thayse Soek · lash designer — escolha por onde começar</p>
         </div>
       </div>
 
