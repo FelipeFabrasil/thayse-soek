@@ -19,6 +19,7 @@ export default function ClientsPage() {
   const [showForm, setShowForm] = useState(false)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(true)
 
   async function load() {
@@ -74,6 +75,7 @@ export default function ClientsPage() {
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
+    setInfo('')
     const body = {
       name: form.name,
       phone: form.phone,
@@ -101,8 +103,11 @@ export default function ClientsPage() {
     ) {
       return
     }
+    setError('')
+    setInfo('')
     try {
       await api.deleteClient(id)
+      setInfo('Cliente e agendamentos excluídos.')
       await load()
     } catch (err) {
       setError(err.message)
@@ -182,6 +187,7 @@ export default function ClientsPage() {
       ) : null}
 
       {loading ? <SkeletonList /> : null}
+      {info ? <Alert tone="ok">{info}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       {!loading && !error && filtered.length === 0 ? (
