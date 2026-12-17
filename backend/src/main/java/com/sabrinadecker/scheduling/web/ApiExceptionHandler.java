@@ -3,6 +3,7 @@ package com.sabrinadecker.scheduling.web;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -45,5 +46,18 @@ public class ApiExceptionHandler {
                         "timestamp", Instant.now().toString(),
                         "status", ex.getStatusCode().value(),
                         "error", ex.getReason() == null ? ex.getStatusCode().toString() : ex.getReason()));
+    }
+
+    /**
+     * Unique constraints (e.g. services.name) must not fall through to /error — that path used to
+     * require JWT and the SPA treated the resulting 401 as "session expired".
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "timestamp", Instant.now().toString(),
+                        "status", 409,
+                        "error", "Já existe um registro com estes dados"));
     }
 }

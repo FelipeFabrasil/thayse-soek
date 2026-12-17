@@ -31,6 +31,7 @@ public class ServiceOfferingService {
 
     @Transactional
     public ServiceResponse create(ServiceRequest request) {
+        assertUniqueName(request.name(), null);
         ServiceOffering service = new ServiceOffering();
         apply(service, request);
         return ServiceResponse.from(repository.save(service));
@@ -39,6 +40,7 @@ public class ServiceOfferingService {
     @Transactional
     public ServiceResponse update(Long id, ServiceRequest request) {
         ServiceOffering service = findOrThrow(id);
+        assertUniqueName(request.name(), id);
         apply(service, request);
         return ServiceResponse.from(repository.save(service));
     }
@@ -55,6 +57,19 @@ public class ServiceOfferingService {
         return repository
                 .findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Serviço não encontrado"));
+    }
+
+    private void assertUniqueName(String name, Long excludeId) {
+        String normalized = name == null ? "" : name.trim();
+        repository
+                .findByNameIgnoreCase(normalized)
+                .ifPresent(
+                        existing -> {
+                            if (excludeId == null || !existing.getId().equals(excludeId)) {
+                                throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT, "Já existe um serviço com este nome");
+                            }
+                        });
     }
 
     private void apply(ServiceOffering service, ServiceRequest request) {

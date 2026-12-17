@@ -277,6 +277,12 @@ public class DataSeeder implements CommandLineRunner {
     private void seedServices() {
         // Durations assumed (flyer has prices only): full volume apps 120m, volume maintenance 90m,
         // Hydra Gloss 45m, Lash Lifting / Brow Lamination 60m.
+        // Official spelling is Marrom (not the flyer typo "Marron").
+        migrateServiceNameTypo(
+                "Aplicação Volume Brasileiro Marron", "Aplicação Volume Brasileiro Marrom");
+        migrateServiceNameTypo(
+                "Manutenção Vol Brasileiro Marron", "Manutenção Vol Brasileiro Marrom");
+
         List<SeedService> defaults = List.of(
                 new SeedService(
                         "Aplicação Volume Brasileiro",
@@ -289,13 +295,13 @@ public class DataSeeder implements CommandLineRunner {
                         90,
                         "70.00"),
                 new SeedService(
-                        "Manutenção Vol Brasileiro Marron",
-                        "Manutenção volume brasileiro marron",
+                        "Manutenção Vol Brasileiro Marrom",
+                        "Manutenção volume brasileiro marrom",
                         90,
                         "90.00"),
                 new SeedService(
-                        "Aplicação Volume Brasileiro Marron",
-                        "Aplicação de cílios volume brasileiro marron",
+                        "Aplicação Volume Brasileiro Marrom",
+                        "Aplicação de cílios volume brasileiro marrom",
                         120,
                         "140.00"),
                 new SeedService("Hydra Gloss", "Hydra gloss labial", 45, "60.00"),
@@ -357,6 +363,32 @@ public class DataSeeder implements CommandLineRunner {
                 log.info("Non-catalog service deactivated: {}", service.getName());
             }
         }
+    }
+
+    /**
+     * Rename a known typo row to the official name. If both typo and official already exist (from an
+     * earlier seed), keep the official row and deactivate the typo so PUT rename no longer hits a
+     * unique constraint.
+     */
+    private void migrateServiceNameTypo(String fromName, String toName) {
+        Optional<ServiceOffering> from = serviceOfferingRepository.findByNameIgnoreCase(fromName);
+        if (from.isEmpty()) {
+            return;
+        }
+        Optional<ServiceOffering> to = serviceOfferingRepository.findByNameIgnoreCase(toName);
+        if (to.isPresent()) {
+            ServiceOffering legacy = from.get();
+            if (legacy.isActive()) {
+                legacy.setActive(false);
+                serviceOfferingRepository.save(legacy);
+                log.info("Deactivated typo service '{}' in favor of '{}'", fromName, toName);
+            }
+            return;
+        }
+        ServiceOffering service = from.get();
+        service.setName(toName);
+        serviceOfferingRepository.save(service);
+        log.info("Renamed service typo '{}' → '{}'", fromName, toName);
     }
 
     private record SeedService(String name, String description, int durationMinutes, String price) {}

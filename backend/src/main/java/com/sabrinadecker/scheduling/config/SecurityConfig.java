@@ -66,6 +66,9 @@ public class SecurityConfig {
                                         "/api/auth/reset-password",
                                         "/api/health")
                         .permitAll()
+                        // Unhandled exceptions forward to /error; if that requires auth, the SPA
+                        // sees 401 and redirects to login (e.g. unique-name conflict on PUT).
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers("/h2-console", "/h2-console/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())

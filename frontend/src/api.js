@@ -39,6 +39,7 @@ function friendlyMessage(status, data) {
   if (status === 401) return 'Sessão expirada. Entre de novo.'
   if (status === 403) return 'Não foi possível carregar. Saia e entre de novo se o problema continuar.'
   if (status === 404) return 'Não encontrado.'
+  if (status === 409) return 'Já existe um registro com estes dados.'
   if (status >= 500) return 'Servidor indisponível. Tente de novo em instantes.'
   return `Não foi possível concluir (código ${status}).`
 }

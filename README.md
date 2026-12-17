@@ -63,8 +63,8 @@ Serviços seedados (tabela Thayse Soek — Lash Designer):
 
 - Aplicação Volume Brasileiro — R$ 120,00
 - Manutenção Vol Brasileiro Preto — R$ 70,00
-- Manutenção Vol Brasileiro Marron — R$ 90,00
-- Aplicação Volume Brasileiro Marron — R$ 140,00
+- Manutenção Vol Brasileiro Marrom — R$ 90,00
+- Aplicação Volume Brasileiro Marrom — R$ 140,00
 - Hydra Gloss — R$ 60,00
 - Lash Lifting — R$ 80,00
 - Brow Lamination (sem designer) — R$ 90,00
