@@ -303,19 +303,28 @@ sed -i 's|http://evolution-api:8081|http://thayse-evolution-api:8081|g' .env
 docker compose -f docker-compose.prod.yml --env-file .env up -d --force-recreate \
   evolution-postgres evolution-redis evolution-api api
 
-# 3) Apague instância stale thayse-soek e liste
+# 3) Quem está pareado? ownerJid = WhatsApp real; number = input do pareamento (pode divergir)
 KEY=$(grep '^EVOLUTION_API_KEY=' .env | cut -d= -f2-)
 INST=$(grep '^EVOLUTION_INSTANCE=' .env | cut -d= -f2-)
 docker exec thayse-evolution-api wget -qO- \
   --header="apikey: $KEY" \
-  "http://127.0.0.1:8081/instance/fetchInstances" | head -c 2000; echo
+  "http://127.0.0.1:8081/instance/connectionState/$INST"; echo
+docker exec thayse-evolution-api wget -qO- \
+  --header="apikey: $KEY" \
+  "http://127.0.0.1:8081/instance/fetchInstances?instanceName=$INST" | head -c 2000; echo
+
+# 4) Logout + delete (limpa sessão Baileys e contatos syncados no Postgres da Evolution)
+docker exec thayse-evolution-api wget -qO- --method=DELETE \
+  --header="apikey: $KEY" \
+  "http://127.0.0.1:8081/instance/logout/$INST" || true
 docker exec thayse-evolution-api wget -qO- --method=DELETE \
   --header="apikey: $KEY" \
   "http://127.0.0.1:8081/instance/delete/$INST" || true
 
-# 4) No app: Conta → WhatsApp → escaneie o QR em outro aparelho (Atualizar QR se preciso).
-#    Alternativa: Tentar com código por número.
-# 5) Se ainda falhar, limpe volume de sessões (desconecta qualquer pareamento):
+# 5) No app: Conta → WhatsApp → QR em outro aparelho OU código com o número da Thayse
+#    (41) 9861-7621 → 554198617621. NÃO use o número do Felipe.
+# 6) Confira ownerJid = 554198617621… e Importar do WhatsApp de novo.
+# 7) Se ainda falhar, limpe volume de sessões:
 # docker compose -f docker-compose.prod.yml --env-file .env stop evolution-api
 # docker volume rm thayse-soek_evolution_instances   # nome: docker volume ls | grep evolution
 # docker compose -f docker-compose.prod.yml --env-file .env up -d evolution-api
@@ -421,6 +430,7 @@ Guarde backups fora da VPS. Ajuste `-U` / banco se mudou `POSTGRES_USER` / `POST
 | API não conecta no banco | `POSTGRES_PASSWORD` igual no `.env`? Container `postgres` up? Profile `postgres` ativo? |
 | WhatsApp stub | `EVOLUTION_ENABLED=true` e as três `EVOLUTION_*` no `.env`? Recrie após editar `.env` |
 | QR no número errado | Confirme `EVOLUTION_INSTANCE=thayse-soek` e o celular da Thayse |
+| Import puxa agenda de outro número | `ownerJid` (Baileys) ≠ `number` (pareamento). UI usa `ownerJid`. Logout no app **apaga** a instância; depois pareie **só** o WhatsApp da Thayse. VPS: §7.3 |
 | QR não conecta | IPv4 ok na VPS; recreate Evolution; apague instância e crie de novo |
 | Pouca RAM / OOM | Suba o plano VPS; reduza `JAVA_OPTS`; `docker stats` |
 | Clone privado falhou | PAT ou deploy key |

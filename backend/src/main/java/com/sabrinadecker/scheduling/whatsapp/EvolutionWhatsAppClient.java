@@ -583,6 +583,8 @@ public class EvolutionWhatsAppClient {
         } catch (RestClientException ex) {
             throw new EvolutionClientException("Falha ao desconectar o WhatsApp", ex);
         }
+        // Wipe instance so findContacts cannot return a previous phone's synced agenda.
+        deleteInstanceQuietly();
         return connectionState();
     }
 
@@ -849,15 +851,46 @@ public class EvolutionWhatsAppClient {
                                             .build())
                             .retrieve()
                             .body(JsonNode.class);
-            return extractOwnerPhone(body);
+            String owner = extractOwnerPhone(body);
+            String createNumber = extractCreateNumber(body);
+            if (owner != null
+                    && createNumber != null
+                    && !canonicalPhoneDigits(owner).equals(canonicalPhoneDigits(createNumber))) {
+                // Evolution keeps create-time "number" (pairing input) separate from live ownerJid.
+                log.warn(
+                        "Evolution instance {} ownerJid={} differs from create number={} — UI uses"
+                                + " ownerJid; stale contacts may remain until the instance is deleted",
+                        properties.getInstance(),
+                        owner,
+                        createNumber);
+            }
+            return owner;
         } catch (RestClientException ex) {
             log.debug("owner phone lookup skipped: {}", ex.getMessage());
             return null;
         }
     }
 
-    /** Package-visible for unit tests. */
+    /**
+     * Live WhatsApp account for an open Baileys session. Prefer {@code ownerJid} / {@code wuid}
+     * over Evolution's create-time {@code number} (the pairing input, which can be a different
+     * phone and must not be shown as "connected").
+     */
     static String extractOwnerPhone(JsonNode body) {
+        String fromOwner = findPhoneField(body, "ownerJid", "owner", "wuid");
+        if (fromOwner != null) {
+            return fromOwner;
+        }
+        // Only when Evolution has not yet populated ownerJid (connecting / legacy payloads).
+        return findPhoneField(body, "number", "phone");
+    }
+
+    /** Create-time pairing number only — never use for "who is connected" when ownerJid exists. */
+    static String extractCreateNumber(JsonNode body) {
+        return findPhoneField(body, "number", "phone");
+    }
+
+    private static String findPhoneField(JsonNode body, String... keys) {
         if (body == null || body.isNull() || body.isMissingNode()) {
             return null;
         }
@@ -865,16 +898,16 @@ public class EvolutionWhatsAppClient {
             if (body.isEmpty()) {
                 return null;
             }
-            return extractOwnerPhone(body.get(0));
+            return findPhoneField(body.get(0), keys);
         }
-        for (String key : new String[] {"ownerJid", "owner", "wuid", "number", "phone"}) {
+        for (String key : keys) {
             String digits = digitsFromJid(textOrNull(body, key));
             if (digits != null) {
                 return digits;
             }
         }
         if (body.has("instance")) {
-            return extractOwnerPhone(body.get("instance"));
+            return findPhoneField(body.get("instance"), keys);
         }
         return null;
     }

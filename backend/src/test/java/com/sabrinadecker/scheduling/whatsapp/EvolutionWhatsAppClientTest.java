@@ -116,6 +116,30 @@ class EvolutionWhatsAppClientTest {
     }
 
     @Test
+    void extractOwnerPhonePrefersOwnerJidOverCreateNumber() {
+        // Evolution: number = pairing create input; ownerJid = live Baileys account.
+        ObjectMapper mapper = new ObjectMapper();
+        ObjectNode row = mapper.createObjectNode();
+        row.put("ownerJid", "554198617621@s.whatsapp.net");
+        row.put("number", "5541996047556");
+        row.put("profileName", "Tata");
+        ArrayNode list = mapper.createArrayNode().add(row);
+        assertThat(EvolutionWhatsAppClient.extractOwnerPhone(list)).isEqualTo("554198617621");
+        assertThat(EvolutionWhatsAppClient.extractCreateNumber(list)).isEqualTo("5541996047556");
+    }
+
+    @Test
+    void extractOwnerPhonePrefersNestedOwnerJidOverRootNumber() {
+        ObjectMapper mapper = new ObjectMapper();
+        ObjectNode row = mapper.createObjectNode();
+        row.put("number", "5541996047556");
+        ObjectNode instance = row.putObject("instance");
+        instance.put("ownerJid", "554198617621:12@s.whatsapp.net");
+        assertThat(EvolutionWhatsAppClient.extractOwnerPhone(mapper.createArrayNode().add(row)))
+                .isEqualTo("554198617621");
+    }
+
+    @Test
     void sendTextBlockedWhenDisconnected() {
         server.expect(requestTo("http://evolution.test/instance/connectionState/sabrina-decker"))
                 .andExpect(method(HttpMethod.GET))
