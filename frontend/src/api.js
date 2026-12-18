@@ -160,6 +160,11 @@ export const api = {
   listClients: () => request('/api/clients'),
   createClient: (body) =>
     request('/api/clients', { method: 'POST', body: JSON.stringify(body) }),
+  importClientsFromWhatsApp: (contacts) =>
+    request('/api/clients/import-whatsapp', {
+      method: 'POST',
+      body: JSON.stringify({ contacts }),
+    }),
   updateClient: (id, body) =>
     request(`/api/clients/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteClient: (id) => request(`/api/clients/${id}`, { method: 'DELETE' }),
@@ -188,6 +193,7 @@ export const api = {
   sendReminder: (id) =>
     request(`/api/appointments/${id}/send-reminder`, { method: 'POST' }),
   whatsappStatus: () => request('/api/whatsapp/status'),
+  whatsappContacts: () => request('/api/whatsapp/contacts'),
   whatsappQr: ({ force = false } = {}) =>
     request(`/api/whatsapp/qr${force ? '?force=true' : ''}`),
   whatsappPairingCode: (phone, { force = false } = {}) =>

@@ -1,6 +1,8 @@
 package com.sabrinadecker.scheduling.web;
 
 import com.sabrinadecker.scheduling.service.ClientService;
+import com.sabrinadecker.scheduling.web.dto.ClientImportRequest;
+import com.sabrinadecker.scheduling.web.dto.ClientImportResponse;
 import com.sabrinadecker.scheduling.web.dto.ClientRequest;
 import com.sabrinadecker.scheduling.web.dto.ClientResponse;
 import jakarta.validation.Valid;
@@ -40,6 +42,12 @@ public class ClientController {
     @ResponseStatus(HttpStatus.CREATED)
     public ClientResponse create(@Valid @RequestBody ClientRequest request) {
         return clientService.create(request);
+    }
+
+    /** Bulk-create from WhatsApp contacts; duplicate phones are skipped (not errors). */
+    @PostMapping("/import-whatsapp")
+    public ClientImportResponse importWhatsApp(@Valid @RequestBody ClientImportRequest request) {
+        return clientService.importFromWhatsApp(request);
     }
 
     @PutMapping("/{id}")

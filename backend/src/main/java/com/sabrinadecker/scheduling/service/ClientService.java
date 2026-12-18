@@ -3,9 +3,15 @@ package com.sabrinadecker.scheduling.service;
 import com.sabrinadecker.scheduling.domain.Client;
 import com.sabrinadecker.scheduling.repository.AppointmentRepository;
 import com.sabrinadecker.scheduling.repository.ClientRepository;
+import com.sabrinadecker.scheduling.web.dto.ClientImportRequest;
+import com.sabrinadecker.scheduling.web.dto.ClientImportResponse;
 import com.sabrinadecker.scheduling.web.dto.ClientRequest;
 import com.sabrinadecker.scheduling.web.dto.ClientResponse;
+import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +40,7 @@ public class ClientService {
 
     @Transactional
     public ClientResponse create(ClientRequest request) {
+        assertPhoneAvailable(request.phone(), null);
         Client client = new Client();
         apply(client, request);
         return ClientResponse.from(repository.save(client));
@@ -42,8 +49,49 @@ public class ClientService {
     @Transactional
     public ClientResponse update(Long id, ClientRequest request) {
         Client client = findOrThrow(id);
+        assertPhoneAvailable(request.phone(), id);
         apply(client, request);
         return ClientResponse.from(repository.save(client));
+    }
+
+    /**
+     * Creates clients from WhatsApp contacts, skipping phones that already exist (with or without
+     * country code 55).
+     */
+    @Transactional
+    public ClientImportResponse importFromWhatsApp(ClientImportRequest request) {
+        Set<String> existing = new HashSet<>();
+        for (Client client : repository.findAll()) {
+            String canonical = EvolutionWhatsAppClient.canonicalPhoneDigits(client.getPhone());
+            if (canonical != null) {
+                existing.add(canonical);
+            }
+        }
+
+        List<ClientResponse> createdClients = new ArrayList<>();
+        int skipped = 0;
+        Set<String> seenInBatch = new HashSet<>();
+
+        for (ClientImportRequest.Contact contact : request.contacts()) {
+            String canonical = EvolutionWhatsAppClient.canonicalPhoneDigits(contact.phone());
+            if (canonical == null) {
+                skipped++;
+                continue;
+            }
+            if (existing.contains(canonical) || !seenInBatch.add(canonical)) {
+                skipped++;
+                continue;
+            }
+            Client client = new Client();
+            client.setName(contact.name().trim());
+            client.setPhone(EvolutionWhatsAppClient.toStoredPhone(canonical));
+            client.setEmail(null);
+            client.setNotes(null);
+            createdClients.add(ClientResponse.from(repository.save(client)));
+            existing.add(canonical);
+        }
+
+        return new ClientImportResponse(createdClients.size(), skipped, createdClients);
     }
 
     @Transactional
@@ -68,9 +116,29 @@ public class ClientService {
 
     private void apply(Client client, ClientRequest request) {
         client.setName(request.name().trim());
-        client.setPhone(request.phone().trim());
+        String canonical = EvolutionWhatsAppClient.canonicalPhoneDigits(request.phone());
+        if (canonical == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um WhatsApp válido");
+        }
+        client.setPhone(EvolutionWhatsAppClient.toStoredPhone(canonical));
         client.setEmail(blankToNull(request.email()));
         client.setNotes(blankToNull(request.notes()));
+    }
+
+    private void assertPhoneAvailable(String phone, Long excludeId) {
+        String canonical = EvolutionWhatsAppClient.canonicalPhoneDigits(phone);
+        if (canonical == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um WhatsApp válido");
+        }
+        for (Client existing : repository.findAll()) {
+            if (excludeId != null && excludeId.equals(existing.getId())) {
+                continue;
+            }
+            if (canonical.equals(EvolutionWhatsAppClient.canonicalPhoneDigits(existing.getPhone()))) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Já existe cliente com este WhatsApp");
+            }
+        }
     }
 
     private String blankToNull(String value) {

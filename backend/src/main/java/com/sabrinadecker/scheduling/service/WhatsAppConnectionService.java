@@ -1,14 +1,23 @@
 package com.sabrinadecker.scheduling.service;
 
+import com.sabrinadecker.scheduling.domain.Client;
+import com.sabrinadecker.scheduling.repository.ClientRepository;
+import com.sabrinadecker.scheduling.web.dto.WhatsAppContactResponse;
 import com.sabrinadecker.scheduling.web.dto.WhatsAppQrResponse;
 import com.sabrinadecker.scheduling.web.dto.WhatsAppStatusResponse;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.ConnectionSnapshot;
+import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.ContactSnapshot;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.EvolutionClientException;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.QrSnapshot;
+import static com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.canonicalPhoneDigits;
 import static com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient.isOpenState;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -18,11 +27,14 @@ public class WhatsAppConnectionService {
     static final long PAIRING_CACHE_TTL_MS = 50_000L;
 
     private final EvolutionWhatsAppClient whatsAppClient;
+    private final ClientRepository clientRepository;
     private final Object pairingLock = new Object();
     private CachedPairing cachedPairing;
 
-    public WhatsAppConnectionService(EvolutionWhatsAppClient whatsAppClient) {
+    public WhatsAppConnectionService(
+            EvolutionWhatsAppClient whatsAppClient, ClientRepository clientRepository) {
         this.whatsAppClient = whatsAppClient;
+        this.clientRepository = clientRepository;
     }
 
     public WhatsAppStatusResponse status() {
@@ -31,6 +43,48 @@ public class WhatsAppConnectionService {
             clearPairingCache();
         }
         return response;
+    }
+
+    /**
+     * Contacts from the connected Evolution instance, marked when the phone already exists as a
+     * client. HTTP 503 when WhatsApp is offline so the UI can show a clear connect message.
+     */
+    @Transactional(readOnly = true)
+    public List<WhatsAppContactResponse> contacts() {
+        try {
+            List<ContactSnapshot> contacts = whatsAppClient.findContacts();
+            Set<String> existing = existingClientPhones();
+            return contacts.stream()
+                    .map(
+                            c ->
+                                    new WhatsAppContactResponse(
+                                            c.name(),
+                                            c.phone(),
+                                            existing.contains(canonicalPhoneDigits(c.phone()))))
+                    .toList();
+        } catch (EvolutionClientException ex) {
+            String message =
+                    ex.getMessage() == null || ex.getMessage().isBlank()
+                            ? EvolutionWhatsAppClient.DISCONNECTED_DETAIL
+                            : ex.getMessage();
+            HttpStatus status =
+                    message.toLowerCase().contains("desconectado")
+                                    || message.toLowerCase().contains("não configurada")
+                            ? HttpStatus.SERVICE_UNAVAILABLE
+                            : HttpStatus.BAD_GATEWAY;
+            throw new ResponseStatusException(status, message, ex);
+        }
+    }
+
+    private Set<String> existingClientPhones() {
+        Set<String> phones = new HashSet<>();
+        for (Client client : clientRepository.findAll()) {
+            String canonical = canonicalPhoneDigits(client.getPhone());
+            if (canonical != null) {
+                phones.add(canonical);
+            }
+        }
+        return phones;
     }
 
     public WhatsAppQrResponse qr() {

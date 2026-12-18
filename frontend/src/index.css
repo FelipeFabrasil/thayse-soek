@@ -526,6 +526,81 @@ textarea.input {
   background: rgba(0, 0, 0, 0.02);
 }
 
+.wa-import {
+  display: grid;
+  gap: 16px;
+}
+
+.wa-import-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wa-import-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wa-import-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wa-import-list {
+  max-height: min(52vh, 28rem);
+  overflow: auto;
+}
+
+.wa-import-row {
+  padding: 12px 16px;
+}
+
+.wa-import-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  cursor: pointer;
+}
+
+.wa-import-label input[type='checkbox'] {
+  margin-top: 4px;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent-deep);
+  flex-shrink: 0;
+}
+
+.wa-import-label:has(input:disabled) {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.wa-import-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wa-import-name {
+  font-weight: 600;
+}
+
+.wa-import-badge {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;

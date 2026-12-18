@@ -125,6 +125,7 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | CRUD | `/api/services` | JWT | Serviços |
 | GET | `/api/services/price-catalog.pdf` | JWT | PDF A4 “Tabela de valores” (serviços ativos) |
 | CRUD | `/api/clients` | JWT | Clientes |
+| POST | `/api/clients/import-whatsapp` | JWT | Importa contatos selecionados (`{ contacts: [{ name, phone }] }`); telefone duplicado é ignorado |
 | GET/POST/PUT | `/api/appointments` | JWT | Agendamentos (criação/edição calcula `endsAt` pela duração do serviço e **bloqueia conflitos** com HTTP 409) |
 | POST | `/api/appointments/batch` | JWT | Cria vários horários para o mesmo cliente (conflito por slot + entre slots do lote). Com `sendConfirmation=false` devolve preview da mensagem WhatsApp sem enviar |
 | POST | `/api/appointments/send-agenda` | JWT | Envia (ou stub) a agenda WhatsApp com a lista de IDs já salvos — não altera `reminderSentAt` |
@@ -132,6 +133,7 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | POST | `/api/appointments/{id}/cancel` | JWT | Cancelar |
 | POST | `/api/appointments/{id}/send-reminder` | JWT | Lembrete WhatsApp (manual; automático 24h antes via scheduler) |
 | GET | `/api/whatsapp/status` | JWT | Status da instância Evolution (`conectado` / `desconectado`, `phone` quando aberto) |
+| GET | `/api/whatsapp/contacts` | JWT | Contatos Evolution (`nome`+`telefone`, `alreadyClient`); HTTP 503 se WhatsApp desconectado |
 | GET | `/api/whatsapp/qr` | JWT | QR (`?force=true` só após confirmar troca de sessão aberta) |
 | POST | `/api/whatsapp/pairing-code` | JWT | Código de 8 chars (`{ phone, force? }`). Sem `force`, reutiliza código recente (~50s); `force:true` pede um novo |
 | POST | `/api/whatsapp/disconnect` | JWT | Desconecta a instância `EVOLUTION_INSTANCE` |

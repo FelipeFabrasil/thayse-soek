@@ -8,7 +8,9 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -253,12 +255,69 @@ class EvolutionWhatsAppClientTest {
                 .isEqualTo("5541996047556");
     }
 
+    @Test
+    void findContactsReturnsIndividualsAndSkipsGroups() {
+        expectStateOpen();
+        server.expect(requestTo("http://evolution.test/chat/findContacts/sabrina-decker"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("apikey", "test-key"))
+                .andRespond(
+                        withSuccess(
+                                """
+                                [
+                                  {"remoteJid":"5511987654321@s.whatsapp.net","pushName":"Maria"},
+                                  {"id":"120363@g.us","pushName":"Grupo"},
+                                  {"remoteJid":"551199998888@s.whatsapp.net","pushName":"João"}
+                                ]
+                                """,
+                                MediaType.APPLICATION_JSON));
+
+        List<EvolutionWhatsAppClient.ContactSnapshot> contacts = client.findContacts();
+        assertThat(contacts).hasSize(2);
+        assertThat(contacts.get(0).name()).isEqualTo("João");
+        assertThat(contacts.get(0).phone()).isEqualTo("1199998888");
+        assertThat(contacts.get(1).name()).isEqualTo("Maria");
+        assertThat(contacts.get(1).phone()).isEqualTo("11987654321");
+        server.verify();
+    }
+
+    @Test
+    void findContactsRequiresOpenSession() {
+        expectStateClose();
+        assertThatThrownBy(() -> client.findContacts())
+                .isInstanceOf(EvolutionWhatsAppClient.EvolutionClientException.class)
+                .hasMessageContaining("desconectado");
+        server.verify();
+    }
+
+    @Test
+    void parseContactsDedupesByCanonicalPhone() {
+        ObjectMapper mapper = new ObjectMapper();
+        ArrayNode rows = mapper.createArrayNode();
+        ObjectNode a = rows.addObject();
+        a.put("remoteJid", "5511987654321@s.whatsapp.net");
+        a.put("pushName", "Maria");
+        ObjectNode b = rows.addObject();
+        b.put("id", "11987654321");
+        b.put("pushName", "Maria 2");
+        assertThat(EvolutionWhatsAppClient.parseContacts(rows)).hasSize(1);
+    }
+
     private void expectStateClose() {
         server.expect(requestTo("http://evolution.test/instance/connectionState/sabrina-decker"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(
                         withSuccess(
                                 "{\"instance\":{\"instanceName\":\"sabrina-decker\",\"state\":\"close\"}}",
+                                MediaType.APPLICATION_JSON));
+    }
+
+    private void expectStateOpen() {
+        server.expect(requestTo("http://evolution.test/instance/connectionState/sabrina-decker"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(
+                        withSuccess(
+                                "{\"instance\":{\"instanceName\":\"sabrina-decker\",\"state\":\"open\"}}",
                                 MediaType.APPLICATION_JSON));
     }
 

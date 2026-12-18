@@ -1,10 +1,12 @@
 package com.sabrinadecker.scheduling.web;
 
 import com.sabrinadecker.scheduling.service.WhatsAppConnectionService;
+import com.sabrinadecker.scheduling.web.dto.WhatsAppContactResponse;
 import com.sabrinadecker.scheduling.web.dto.WhatsAppPairingRequest;
 import com.sabrinadecker.scheduling.web.dto.WhatsAppQrResponse;
 import com.sabrinadecker.scheduling.web.dto.WhatsAppStatusResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +27,12 @@ public class WhatsAppController {
     @GetMapping("/status")
     public WhatsAppStatusResponse status() {
         return whatsAppConnectionService.status();
+    }
+
+    /** Contacts from Evolution findContacts — requires WhatsApp connected (else HTTP 503). */
+    @GetMapping("/contacts")
+    public List<WhatsAppContactResponse> contacts() {
+        return whatsAppConnectionService.contacts();
     }
 
     /**

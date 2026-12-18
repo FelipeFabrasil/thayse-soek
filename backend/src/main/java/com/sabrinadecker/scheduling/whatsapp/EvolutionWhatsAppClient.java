@@ -3,9 +3,13 @@ package com.sabrinadecker.scheduling.whatsapp;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -410,6 +414,158 @@ public class EvolutionWhatsAppClient {
                 "Número inválido. Use DDD + número (ex.: 11987654321)");
     }
 
+    /**
+     * Lists individual WhatsApp contacts from Evolution {@code POST /chat/findContacts/{instance}}.
+     * Requires an open session. Groups / broadcasts are skipped. Phones are returned in national
+     * BR form when possible (DDD + number, without leading {@code 55}).
+     */
+    public List<ContactSnapshot> findContacts() {
+        if (!properties.isConfigured()) {
+            throw new EvolutionClientException(
+                    "Evolution API não configurada neste ambiente", null);
+        }
+        ConnectionSnapshot connection = connectionState(false);
+        if (!connection.connected()) {
+            throw new EvolutionClientException(DISCONNECTED_DETAIL, null);
+        }
+        try {
+            JsonNode body =
+                    client()
+                            .post()
+                            .uri("/chat/findContacts/" + properties.getInstance())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(Map.of("where", Map.of()))
+                            .retrieve()
+                            .body(JsonNode.class);
+            return parseContacts(body);
+        } catch (EvolutionClientException ex) {
+            throw ex;
+        } catch (RestClientResponseException ex) {
+            if (looksDisconnected(ex)) {
+                throw new EvolutionClientException(DISCONNECTED_DETAIL, ex);
+            }
+            log.error("findContacts failed: {}", ex.getMessage());
+            throw new EvolutionClientException(
+                    "Não foi possível listar os contatos do WhatsApp", ex);
+        } catch (RestClientException ex) {
+            if (looksDisconnected(ex)) {
+                throw new EvolutionClientException(DISCONNECTED_DETAIL, ex);
+            }
+            log.error("findContacts unreachable: {}", ex.getMessage());
+            throw new EvolutionClientException(
+                    "Não foi possível listar os contatos do WhatsApp", ex);
+        }
+    }
+
+    /** Package-visible for unit tests. */
+    static List<ContactSnapshot> parseContacts(JsonNode body) {
+        List<ContactSnapshot> contacts = new ArrayList<>();
+        if (body == null || body.isNull() || body.isMissingNode()) {
+            return contacts;
+        }
+        JsonNode rows = body;
+        if (body.isObject()) {
+            for (String key : new String[] {"contacts", "data", "response", "records"}) {
+                if (body.has(key) && body.get(key).isArray()) {
+                    rows = body.get(key);
+                    break;
+                }
+            }
+        }
+        if (!rows.isArray()) {
+            return contacts;
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        for (JsonNode row : rows) {
+            ContactSnapshot contact = contactFromNode(row);
+            if (contact == null) {
+                continue;
+            }
+            String key = canonicalPhoneDigits(contact.phone());
+            if (key == null || !seen.add(key)) {
+                continue;
+            }
+            contacts.add(contact);
+        }
+        contacts.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
+        return contacts;
+    }
+
+    private static ContactSnapshot contactFromNode(JsonNode row) {
+        if (row == null || !row.isObject()) {
+            return null;
+        }
+        String jid = firstText(row, "remoteJid", "id", "jid", "number");
+        if (jid == null || !isIndividualWhatsAppJid(jid)) {
+            return null;
+        }
+        String digits = digitsFromJid(jid);
+        if (digits == null) {
+            return null;
+        }
+        String phone = toStoredPhone(digits);
+        String name = firstText(row, "pushName", "notify", "notifyName", "name", "verifiedName");
+        if (name == null || name.isBlank()) {
+            name = phone;
+        }
+        return new ContactSnapshot(name.trim(), phone);
+    }
+
+    static boolean isIndividualWhatsAppJid(String raw) {
+        String value = raw.trim().toLowerCase();
+        if (value.contains("@g.us")
+                || value.contains("@broadcast")
+                || value.contains("@newsletter")
+                || value.contains("status@")) {
+            return false;
+        }
+        // Plain digits (Evolution "number" field) or classic @s.whatsapp.net JIDs.
+        if (!value.contains("@")) {
+            String digits = value.replaceAll("\\D", "");
+            return digits.length() >= 10;
+        }
+        return value.contains("@s.whatsapp.net") || value.endsWith("@c.us");
+    }
+
+    /**
+     * Canonical digits for duplicate checks: always with country code when BR (55 + 10/11).
+     */
+    public static String canonicalPhoneDigits(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.isEmpty()) {
+            return null;
+        }
+        if (digits.startsWith("55") && digits.length() >= 12 && digits.length() <= 13) {
+            return digits;
+        }
+        if (digits.length() == 10 || digits.length() == 11) {
+            return "55" + digits;
+        }
+        return digits;
+    }
+
+    /** Prefer national BR storage (DDD+número) to match the clients form. */
+    public static String toStoredPhone(String digitsOrPhone) {
+        String digits = digitsOrPhone == null ? "" : digitsOrPhone.replaceAll("\\D", "");
+        if (digits.startsWith("55") && (digits.length() == 12 || digits.length() == 13)) {
+            return digits.substring(2);
+        }
+        return digits;
+    }
+
+    private static String firstText(JsonNode node, String... fields) {
+        for (String field : fields) {
+            String value = textOrNull(node, field);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     public ConnectionSnapshot logout() {
         if (!properties.isConfigured()) {
             return ConnectionSnapshot.unconfigured();
@@ -792,6 +948,8 @@ public class EvolutionWhatsAppClient {
     }
 
     public record SendResult(boolean sent, String mode, String detail) {}
+
+    public record ContactSnapshot(String name, String phone) {}
 
     public record ConnectionSnapshot(
             boolean configured,
