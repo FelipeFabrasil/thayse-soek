@@ -136,13 +136,16 @@ export function formatAgendaConfirmationText(clientName, appointments) {
   }
   lines.push(
     '',
-    'Queridas clientes, peço a colaboração e compreensão em relação às regras abaixo:',
+    '🌸 AVISO IMPORTANTE',
     '',
-    '• Cancelamentos com menos de 24 horas de antecedência terão cobrança de taxa correspondente a 50% do valor do procedimento.',
-    '• Pontualidade: tolerância máxima de 10 minutos; após esse período o atendimento poderá ser cancelado e a taxa de 50% será cobrada.',
-    '• Pagamento após o procedimento: Pix, Dinheiro, Cartão de Crédito ou Cartão de Débito.',
+    'Queridas clientes, peço a colaboração de vocês:',
     '',
-    'Conto com a colaboração de todas. Obrigada! Até breve!',
+    '* Cancelamento com menos de 24h: taxa de 50%.',
+    '* Atraso acima de 10 minutos: o atendimento pode ser cancelado, com cobrança da taxa.',
+    '* Pagamento após o procedimento: Pix, dinheiro, crédito ou débito.',
+    '',
+    'Obrigada pela compreensão! ❤️',
+    'Thayse Soek – Lash Designer',
   )
   return lines.join('\n')
 }
