@@ -6,6 +6,11 @@ export const mainNav = [
     description: 'Calendário, dia, semana e mês',
   },
   {
+    href: '/agenda-pessoal',
+    label: 'Agenda pessoal',
+    description: 'Bloquear dias e horários seus',
+  },
+  {
     href: '/clientes',
     label: 'Clientes',
     description: 'Cadastro e WhatsApp',

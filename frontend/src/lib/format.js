@@ -76,6 +76,28 @@ export function formatTime(d) {
   return toInputTime(d)
 }
 
+export function blocksOnDay(blocks, day) {
+  const key = toInputDate(day)
+  return (blocks || []).filter((block) => block.date === key)
+}
+
+export function formatBlockWhen(block) {
+  if (block?.allDay) return 'Dia inteiro'
+  const start = String(block?.startTime || '').slice(0, 5)
+  const end = String(block?.endTime || '').slice(0, 5)
+  if (start && end) return `${start}–${end}`
+  return 'Horário bloqueado'
+}
+
+export function formatBlockLabel(block) {
+  const reason = block?.reason ? ` · ${block.reason}` : ''
+  return `Bloqueio pessoal · ${formatBlockWhen(block)}${reason}`
+}
+
+export function dayHasFullBlock(blocks, day) {
+  return blocksOnDay(blocks, day).some((block) => block.allDay)
+}
+
 export function formatMoney(value) {
   if (value == null || value === '') return '—'
   return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

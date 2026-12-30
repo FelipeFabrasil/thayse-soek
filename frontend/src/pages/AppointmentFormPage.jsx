@@ -3,9 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Alert, Button, Field } from '../components/ui'
 import {
+  blocksOnDay,
   buildMonthCells,
   copyText,
+  dayHasFullBlock,
   formatAgendaConfirmationText,
+  formatBlockLabel,
   formatDateLong,
   formatMonthYearUpper,
   formatTime,
@@ -99,6 +102,7 @@ export default function AppointmentFormPage() {
 
   const [clients, setClients] = useState([])
   const [services, setServices] = useState([])
+  const [personalBlocks, setPersonalBlocks] = useState([])
   const [clientId, setClientId] = useState('')
   const [serviceId, setServiceId] = useState('')
   const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION)
@@ -134,14 +138,16 @@ export default function AppointmentFormPage() {
     let cancelled = false
     ;(async () => {
       try {
-        const [clientList, serviceList] = await Promise.all([
+        const [clientList, serviceList, blockList] = await Promise.all([
           api.listClients(),
           api.listServices(),
+          api.listPersonalBlocks(),
         ])
         if (cancelled) return
         setClients(clientList)
         const active = serviceList.filter((s) => s.active)
         setServices(active)
+        setPersonalBlocks(blockList)
 
         if (isEdit) {
           const appt = await api.getAppointment(id)
@@ -201,6 +207,8 @@ export default function AppointmentFormPage() {
   const monthShort = formatMonthYearUpper(selectedDate).split(' ')[0].slice(0, 3)
   const selectedService = services.find((s) => String(s.id) === String(editorServiceId))
   const selectedClient = clients.find((c) => String(c.id) === String(clientId))
+  const selectedDayBlocks = blocksOnDay(personalBlocks, selectedDate)
+  const selectedDayFullyBlocked = dayHasFullBlock(personalBlocks, selectedDate)
 
   const selectedDates = useMemo(() => new Set(slots.map((s) => s.date)), [slots])
 
@@ -878,14 +886,15 @@ export default function AppointmentFormPage() {
                   const inMonth = cell.getMonth() === calMonth.getMonth()
                   const key = toInputDate(cell)
                   const hasSlot = !isEdit && selectedDates.has(key)
+                  const blocked = dayHasFullBlock(personalBlocks, cell)
                   return (
                     <button
                       key={`${key}-${i}`}
                       type="button"
                       role="gridcell"
-                      aria-label={formatDateLong(cell)}
+                      aria-label={`${formatDateLong(cell)}${blocked ? ' · bloqueado' : ''}`}
                       aria-pressed={selected}
-                      className={`cal-day${selected ? ' selected' : ''}${inMonth ? '' : ' muted'}${hasSlot ? ' has-slot' : ''}`}
+                      className={`cal-day${selected ? ' selected' : ''}${inMonth ? '' : ' muted'}${hasSlot ? ' has-slot' : ''}${blocked ? ' blocked' : ''}`}
                       onClick={() => setEditorDate(key)}
                     >
                       {cell.getDate()}
@@ -950,6 +959,15 @@ export default function AppointmentFormPage() {
           >
             + Adicionar horário à lista
           </button>
+        ) : null}
+
+        {selectedDayBlocks.length > 0 && !editorConflict ? (
+          <Alert tone="warn">
+            {selectedDayBlocks.map((block) => formatBlockLabel(block)).join(' · ')}.
+            {selectedDayFullyBlocked
+              ? ' Nenhuma cliente pode ser marcada neste dia.'
+              : ' Horários que cruzarem este bloqueio não podem ser marcados.'}
+          </Alert>
         ) : null}
 
         {editorConflict ? (

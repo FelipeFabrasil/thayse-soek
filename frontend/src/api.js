@@ -168,6 +168,11 @@ export const api = {
   updateClient: (id, body) =>
     request(`/api/clients/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteClient: (id) => request(`/api/clients/${id}`, { method: 'DELETE' }),
+  listPersonalBlocks: () => request('/api/personal-blocks'),
+  createPersonalBlock: (body) =>
+    request('/api/personal-blocks', { method: 'POST', body: JSON.stringify(body) }),
+  deletePersonalBlock: (id) =>
+    request(`/api/personal-blocks/${id}`, { method: 'DELETE' }),
   listAppointments: () => request('/api/appointments'),
   getAppointment: (id) => request(`/api/appointments/${id}`),
   createAppointment: (body) =>

@@ -6,7 +6,11 @@ import {
   addDays,
   addMonths,
   appointmentStatusLabel,
+  blocksOnDay,
   buildMonthCells,
+  dayHasFullBlock,
+  formatBlockLabel,
+  formatBlockWhen,
   formatMonthYearUpper,
   formatTime,
   isSameDay,
@@ -39,6 +43,7 @@ export default function AppointmentsPage() {
   const today = useMemo(() => new Date(), [])
 
   const [items, setItems] = useState([])
+  const [blocks, setBlocks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -69,7 +74,12 @@ export default function AppointmentsPage() {
     setLoading(true)
     setError('')
     try {
-      setItems(await api.listAppointments())
+      const [appointments, personalBlocks] = await Promise.all([
+        api.listAppointments(),
+        api.listPersonalBlocks(),
+      ])
+      setItems(appointments)
+      setBlocks(personalBlocks)
     } catch (err) {
       setError(err.message || 'Não foi possível carregar a agenda')
     } finally {
@@ -177,6 +187,8 @@ export default function AppointmentsPage() {
   const dayItems = items
     .filter((a) => overlapsDay(parseLocal(a.startsAt), parseLocal(a.endsAt), current))
     .sort((a, b) => parseLocal(a.startsAt) - parseLocal(b.startsAt))
+  const dayBlocks = blocksOnDay(blocks, current)
+  const dayFullyBlocked = dayHasFullBlock(blocks, current)
 
   return (
     <div className="agenda-surface animate-fade" style={{ paddingBottom: 96 }}>
@@ -187,6 +199,11 @@ export default function AppointmentsPage() {
           </p>
           <h1 className="font-display">{headerTitle}</h1>
           <p className="muted">Thayse Soek · agenda</p>
+          <p style={{ margin: '8px 0 0' }}>
+            <Link to="/agenda-pessoal" className="btn btn-secondary">
+              Agenda pessoal
+            </Link>
+          </p>
         </div>
         <div className="agenda-controls" role="toolbar" aria-label="Controles da agenda">
           <div
@@ -263,18 +280,22 @@ export default function AppointmentsPage() {
               <button
                 key={key}
                 type="button"
-                className={`day-chip${selected ? ' selected' : ''}`}
+                className={`day-chip${selected ? ' selected' : ''}${dayHasFullBlock(blocks, day) ? ' blocked' : ''}`}
                 aria-pressed={selected}
                 onClick={() => setDate(day, 'dia')}
               >
                 <span className="wd">{weekdayShort(day)}</span>
                 <span className="dn">{day.getDate()}</span>
                 <span className="dots">
-                  {count > 0
-                    ? Array.from({ length: Math.min(count, 3) }).map((_, i) => (
-                        <span key={i} className="dot" />
-                      ))
-                    : null}
+                  {dayHasFullBlock(blocks, day) ? (
+                    <span className="block-mark" title="Dia bloqueado">
+                      —
+                    </span>
+                  ) : count > 0 ? (
+                    Array.from({ length: Math.min(count, 3) }).map((_, i) => (
+                      <span key={i} className="dot" />
+                    ))
+                  ) : null}
                 </span>
               </button>
             )
@@ -320,7 +341,7 @@ export default function AppointmentsPage() {
               return (
                 <div
                   key={`${key}-${i}`}
-                  className={`month-cell${inMonth ? '' : ' outside'}${selected ? ' selected' : ''}${isToday ? ' today' : ''}`}
+                  className={`month-cell${inMonth ? '' : ' outside'}${selected ? ' selected' : ''}${isToday ? ' today' : ''}${dayHasFullBlock(blocks, cell) ? ' blocked' : ''}`}
                 >
                   <div className="month-cell-head">
                     <button
@@ -340,6 +361,17 @@ export default function AppointmentsPage() {
                     </Link>
                   </div>
                   <div className="month-cell-body">
+                    {blocksOnDay(blocks, cell).map((block) => (
+                      <Link
+                        key={`block-${block.id}`}
+                        to="/agenda-pessoal"
+                        className="month-chip blocked"
+                        title={formatBlockLabel(block)}
+                      >
+                        {block.allDay ? 'Bloqueado' : formatBlockWhen(block)}
+                        {block.reason ? ` · ${block.reason}` : ''}
+                      </Link>
+                    ))}
                     {dayAppts.slice(0, 3).map((a, idx) => (
                       <Link
                         key={a.id}
@@ -377,14 +409,42 @@ export default function AppointmentsPage() {
         </div>
       ) : null}
 
+      {!loading && !error && vista === 'dia' && dayBlocks.length > 0 ? (
+        <div className="personal-block-banner" role="status">
+          {dayBlocks.map((block) => (
+            <div key={block.id} className="personal-block-card">
+              <strong>{formatBlockLabel(block)}</strong>
+              <p className="muted">
+                {block.allDay
+                  ? 'Este dia está fechado. Nenhuma cliente pode ser marcada enquanto o bloqueio existir.'
+                  : 'Neste horário nenhuma cliente pode ser marcada.'}
+              </p>
+              <Link to="/agenda-pessoal" className="btn btn-secondary">
+                Gerenciar bloqueios
+              </Link>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {!loading && !error && vista === 'dia' ? (
         dayItems.length === 0 ? (
           <EmptyState
-            message="Nenhum horário neste dia"
+            message={
+              dayFullyBlocked
+                ? 'Dia bloqueado na agenda pessoal'
+                : 'Nenhum horário neste dia'
+            }
             action={
-              <ButtonLink href={appointmentNewHref({ date: toInputDate(current), vista })}>
-                Novo agendamento
-              </ButtonLink>
+              dayFullyBlocked ? (
+                <ButtonLink href="/agenda-pessoal" variant="secondary">
+                  Ver bloqueio
+                </ButtonLink>
+              ) : (
+                <ButtonLink href={appointmentNewHref({ date: toInputDate(current), vista })}>
+                  Novo agendamento
+                </ButtonLink>
+              )
             }
           />
         ) : (
@@ -479,7 +539,10 @@ export default function AppointmentsPage() {
               .filter((a) => overlapsDay(parseLocal(a.startsAt), parseLocal(a.endsAt), day))
               .sort((a, b) => parseLocal(a.startsAt) - parseLocal(b.startsAt))
             return (
-              <div key={key} className="week-col">
+              <div
+                key={key}
+                className={`week-col${dayHasFullBlock(blocks, day) ? ' blocked' : ''}`}
+              >
                 <div className="week-col-head">
                   <button type="button" onClick={() => setDate(day, 'dia')}>
                     {weekdayShort(day)} {day.getDate()}
@@ -491,7 +554,20 @@ export default function AppointmentsPage() {
                     +
                   </Link>
                 </div>
-                {appts.length === 0 ? <p className="muted">—</p> : null}
+                {blocksOnDay(blocks, day).map((block) => (
+                  <Link
+                    key={`block-${block.id}`}
+                    to="/agenda-pessoal"
+                    className="week-chip blocked"
+                    title={formatBlockLabel(block)}
+                  >
+                    {block.allDay ? 'Bloqueado' : formatBlockWhen(block)}
+                    {block.reason ? ` · ${block.reason}` : ''}
+                  </Link>
+                ))}
+                {appts.length === 0 && blocksOnDay(blocks, day).length === 0 ? (
+                  <p className="muted">—</p>
+                ) : null}
                 {appts.map((a, i) => (
                   <Link
                     key={a.id}
@@ -536,13 +612,15 @@ export default function AppointmentsPage() {
         </div>
       ) : null}
 
-      <Link
-        to={appointmentNewHref({ date: toInputDate(current), vista })}
-        className="agenda-fab"
-        aria-label="Novo agendamento"
-      >
-        +
-      </Link>
+      {dayFullyBlocked && vista === 'dia' ? null : (
+        <Link
+          to={appointmentNewHref({ date: toInputDate(current), vista })}
+          className="agenda-fab"
+          aria-label="Novo agendamento"
+        >
+          +
+        </Link>
+      )}
     </div>
   )
 }

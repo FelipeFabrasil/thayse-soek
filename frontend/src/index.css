@@ -2210,3 +2210,66 @@ textarea.input {
   background: rgba(0, 0, 0, 0.04);
   color: var(--ink);
 }
+
+.day-chip.blocked:not(.selected) {
+  background: color-mix(in srgb, var(--muted) 16%, var(--cream));
+}
+
+.day-chip .block-mark {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.day-chip.selected .block-mark {
+  color: #fff;
+}
+
+.month-cell.blocked,
+.week-col.blocked {
+  background: color-mix(in srgb, var(--muted) 10%, var(--panel));
+}
+
+.month-chip.blocked,
+.week-chip.blocked {
+  display: block;
+  border-radius: 10px;
+  padding: 4px 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--muted) 18%, var(--cream));
+  color: var(--ink);
+}
+
+.week-chip.blocked {
+  margin-bottom: 8px;
+}
+
+.cal-day.blocked:not(.selected) {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.personal-block-banner {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.personal-block-card {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--muted) 8%, var(--panel));
+  padding: 16px 18px;
+}
+
+.personal-block-card p {
+  margin: 8px 0 12px;
+}
