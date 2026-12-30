@@ -14,9 +14,15 @@ import { copyText, formatMoney, formatPriceCatalogText } from '../lib/format'
 const emptyForm = {
   name: '',
   description: '',
-  durationMinutes: 60,
+  durationMinutes: '',
   price: '',
   active: true,
+}
+
+function optionalDuration(value) {
+  if (value === '' || value == null) return null
+  const minutes = Number(value)
+  return Number.isFinite(minutes) ? minutes : null
 }
 
 export default function ServicesPage() {
@@ -63,7 +69,7 @@ export default function ServicesPage() {
     setForm({
       name: item.name,
       description: item.description || '',
-      durationMinutes: item.durationMinutes,
+      durationMinutes: item.durationMinutes ?? '',
       price: item.price ?? '',
       active: item.active,
     })
@@ -82,7 +88,7 @@ export default function ServicesPage() {
     const body = {
       name: form.name,
       description: form.description || null,
-      durationMinutes: Number(form.durationMinutes),
+      durationMinutes: optionalDuration(form.durationMinutes),
       price: form.price === '' ? null : Number(form.price),
       active: Boolean(form.active),
     }
@@ -146,7 +152,7 @@ export default function ServicesPage() {
     <div className="animate-fade">
       <PageHeader
         title="Serviços"
-        subtitle="Catálogo, duração e preço"
+        subtitle="Catálogo e preço. A duração de cada atendimento você informa ao agendar."
         actions={
           <>
             <select
@@ -195,14 +201,18 @@ export default function ServicesPage() {
                   required
                 />
               </Field>
-              <Field label="Duração (min)">
+              <Field
+                label="Sugestão de duração (min)"
+                hint="Opcional. Não trava a agenda — você informa o tempo ao marcar o horário."
+              >
                 <input
                   className="input"
                   type="number"
                   min="15"
+                  max="720"
                   value={form.durationMinutes}
                   onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
-                  required
+                  placeholder="Opcional"
                 />
               </Field>
               <Field label="Preço (R$)">
@@ -270,7 +280,9 @@ export default function ServicesPage() {
                   </span>
                 ) : null}
               </span>
-              <span className="muted">{item.durationMinutes} min</span>
+              <span className="muted">
+                {item.durationMinutes ? `sugestão ${item.durationMinutes} min` : 'duração no agendamento'}
+              </span>
               <span className="muted">{formatMoney(item.price)}</span>
               <StatusPill status={item.active ? 'ativo' : 'inativo'} />
               <div className="row-actions">

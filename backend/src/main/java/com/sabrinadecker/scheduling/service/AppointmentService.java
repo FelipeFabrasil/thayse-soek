@@ -16,6 +16,7 @@ import com.sabrinadecker.scheduling.web.dto.ConflictCheckRequest;
 import com.sabrinadecker.scheduling.web.dto.ConflictCheckResponse;
 import com.sabrinadecker.scheduling.web.dto.ReminderResponse;
 import com.sabrinadecker.scheduling.whatsapp.EvolutionWhatsAppClient;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -40,6 +41,9 @@ public class AppointmentService {
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
     private static final List<AppointmentStatus> INACTIVE =
             List.of(AppointmentStatus.CANCELLED);
+    static final int DEFAULT_DURATION_MINUTES = 60;
+    static final int MIN_DURATION_MINUTES = 15;
+    static final int MAX_DURATION_MINUTES = 720;
 
     private final AppointmentRepository appointmentRepository;
     private final ClientService clientService;
@@ -73,16 +77,21 @@ public class AppointmentService {
     public ConflictCheckResponse checkConflict(ConflictCheckRequest request) {
         ServiceOffering service = findService(request.serviceId());
         LocalDateTime startsAt = request.startsAt();
-        LocalDateTime endsAt = startsAt.plusMinutes(service.getDurationMinutes());
+        Appointment existing = null;
+        if (request.durationMinutes() == null && request.excludeId() != null) {
+            existing = appointmentRepository.findById(request.excludeId()).orElse(null);
+        }
+        int durationMinutes = resolveDuration(request.durationMinutes(), service, existing);
+        LocalDateTime endsAt = startsAt.plusMinutes(durationMinutes);
         List<Appointment> overlaps = findActiveOverlaps(startsAt, endsAt, request.excludeId());
         if (overlaps.isEmpty()) {
-            return ConflictCheckResponse.clear(startsAt, endsAt, service.getDurationMinutes());
+            return ConflictCheckResponse.clear(startsAt, endsAt, durationMinutes);
         }
         Appointment first = overlaps.get(0);
         return ConflictCheckResponse.conflict(
                 startsAt,
                 endsAt,
-                service.getDurationMinutes(),
+                durationMinutes,
                 conflictMessage(first),
                 overlaps.stream().map(AppointmentResponse::from).toList());
     }
@@ -96,7 +105,8 @@ public class AppointmentService {
         }
 
         LocalDateTime startsAt = request.startsAt();
-        LocalDateTime endsAt = startsAt.plusMinutes(service.getDurationMinutes());
+        int durationMinutes = resolveDuration(request.durationMinutes(), service, null);
+        LocalDateTime endsAt = startsAt.plusMinutes(durationMinutes);
         assertNoConflict(startsAt, endsAt, null);
 
         Appointment appointment = new Appointment();
@@ -205,7 +215,8 @@ public class AppointmentService {
         ServiceOffering service = findService(request.serviceId());
 
         LocalDateTime startsAt = request.startsAt();
-        LocalDateTime endsAt = startsAt.plusMinutes(service.getDurationMinutes());
+        int durationMinutes = resolveDuration(request.durationMinutes(), service, appointment);
+        LocalDateTime endsAt = startsAt.plusMinutes(durationMinutes);
         assertNoConflict(startsAt, endsAt, appointment.getId());
 
         boolean rescheduled = !startsAt.equals(appointment.getStartsAt());
@@ -327,7 +338,8 @@ public class AppointmentService {
                         HttpStatus.BAD_REQUEST, "Serviço inativo no horário #" + (i + 1));
             }
             LocalDateTime startsAt = slot.startsAt();
-            LocalDateTime endsAt = startsAt.plusMinutes(service.getDurationMinutes());
+            int durationMinutes = resolveDuration(slot.durationMinutes(), service, null);
+            LocalDateTime endsAt = startsAt.plusMinutes(durationMinutes);
             if (!endsAt.isAfter(startsAt)) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Horário de término inválido no horário #" + (i + 1));
@@ -436,6 +448,44 @@ public class AppointmentService {
         return serviceOfferingRepository
                 .findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Serviço não encontrado"));
+    }
+
+    /**
+     * Duration for this booking: explicit value from the owner, else the stored appointment length
+     * (so editing notes/service does not rewrite an existing slot), else the optional service
+     * suggestion, else {@link #DEFAULT_DURATION_MINUTES}. Existing rows keep {@code startsAt}/
+     * {@code endsAt} until someone updates that appointment.
+     */
+    static int resolveDuration(
+            Integer requestedMinutes, ServiceOffering service, Appointment existing) {
+        if (requestedMinutes != null) {
+            return validateDuration(requestedMinutes);
+        }
+        if (existing != null && existing.getStartsAt() != null && existing.getEndsAt() != null) {
+            long stored =
+                    Duration.between(existing.getStartsAt(), existing.getEndsAt()).toMinutes();
+            if (stored >= MIN_DURATION_MINUTES) {
+                return (int) Math.min(stored, MAX_DURATION_MINUTES);
+            }
+        }
+        Integer suggestion = service == null ? null : service.getDurationMinutes();
+        if (suggestion != null && suggestion >= MIN_DURATION_MINUTES) {
+            return Math.min(suggestion, MAX_DURATION_MINUTES);
+        }
+        return DEFAULT_DURATION_MINUTES;
+    }
+
+    private static int validateDuration(int minutes) {
+        if (minutes < MIN_DURATION_MINUTES || minutes > MAX_DURATION_MINUTES) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Duração deve estar entre "
+                            + MIN_DURATION_MINUTES
+                            + " e "
+                            + MAX_DURATION_MINUTES
+                            + " minutos");
+        }
+        return minutes;
     }
 
     private record PreparedSlot(

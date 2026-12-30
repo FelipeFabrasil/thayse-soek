@@ -23,8 +23,9 @@ public class ServiceOffering {
     @Column(length = 500)
     private String description;
 
-    @Column(nullable = false)
-    private Integer durationMinutes = 60;
+    /** Optional suggestion only — the agenda uses the duration stored on each appointment. */
+    @Column
+    private Integer durationMinutes;
 
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
