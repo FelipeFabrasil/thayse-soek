@@ -3,8 +3,10 @@ package com.sabrinadecker.scheduling.service;
 import com.sabrinadecker.scheduling.domain.Appointment;
 import com.sabrinadecker.scheduling.domain.AppointmentStatus;
 import com.sabrinadecker.scheduling.domain.Client;
+import com.sabrinadecker.scheduling.domain.PersonalBlock;
 import com.sabrinadecker.scheduling.domain.ServiceOffering;
 import com.sabrinadecker.scheduling.repository.AppointmentRepository;
+import com.sabrinadecker.scheduling.repository.PersonalBlockRepository;
 import com.sabrinadecker.scheduling.repository.ServiceOfferingRepository;
 import com.sabrinadecker.scheduling.web.dto.AppointmentRequest;
 import com.sabrinadecker.scheduling.web.dto.AppointmentResponse;
@@ -46,16 +48,19 @@ public class AppointmentService {
     static final int MAX_DURATION_MINUTES = 720;
 
     private final AppointmentRepository appointmentRepository;
+    private final PersonalBlockRepository personalBlockRepository;
     private final ClientService clientService;
     private final ServiceOfferingRepository serviceOfferingRepository;
     private final EvolutionWhatsAppClient whatsAppClient;
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
+            PersonalBlockRepository personalBlockRepository,
             ClientService clientService,
             ServiceOfferingRepository serviceOfferingRepository,
             EvolutionWhatsAppClient whatsAppClient) {
         this.appointmentRepository = appointmentRepository;
+        this.personalBlockRepository = personalBlockRepository;
         this.clientService = clientService;
         this.serviceOfferingRepository = serviceOfferingRepository;
         this.whatsAppClient = whatsAppClient;
@@ -84,16 +89,25 @@ public class AppointmentService {
         int durationMinutes = resolveDuration(request.durationMinutes(), service, existing);
         LocalDateTime endsAt = startsAt.plusMinutes(durationMinutes);
         List<Appointment> overlaps = findActiveOverlaps(startsAt, endsAt, request.excludeId());
-        if (overlaps.isEmpty()) {
-            return ConflictCheckResponse.clear(startsAt, endsAt, durationMinutes);
+        if (!overlaps.isEmpty()) {
+            Appointment first = overlaps.get(0);
+            return ConflictCheckResponse.conflict(
+                    startsAt,
+                    endsAt,
+                    durationMinutes,
+                    conflictMessage(first),
+                    overlaps.stream().map(AppointmentResponse::from).toList());
         }
-        Appointment first = overlaps.get(0);
-        return ConflictCheckResponse.conflict(
-                startsAt,
-                endsAt,
-                durationMinutes,
-                conflictMessage(first),
-                overlaps.stream().map(AppointmentResponse::from).toList());
+        List<PersonalBlock> blocks = findOverlappingBlocks(startsAt, endsAt);
+        if (!blocks.isEmpty()) {
+            return ConflictCheckResponse.conflict(
+                    startsAt,
+                    endsAt,
+                    durationMinutes,
+                    PersonalBlockService.conflictMessage(blocks.get(0)),
+                    List.of());
+        }
+        return ConflictCheckResponse.clear(startsAt, endsAt, durationMinutes);
     }
 
     @Transactional
@@ -375,6 +389,15 @@ public class AppointmentService {
         if (!overlaps.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, conflictMessage(overlaps.get(0)));
         }
+        List<PersonalBlock> blocks = findOverlappingBlocks(startsAt, endsAt);
+        if (!blocks.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, PersonalBlockService.conflictMessage(blocks.get(0)));
+        }
+    }
+
+    private List<PersonalBlock> findOverlappingBlocks(LocalDateTime startsAt, LocalDateTime endsAt) {
+        return personalBlockRepository.findOverlapping(startsAt, endsAt);
     }
 
     private List<Appointment> findActiveOverlaps(

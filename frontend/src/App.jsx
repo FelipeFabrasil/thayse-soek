@@ -8,6 +8,7 @@ import AppointmentsPage from './pages/AppointmentsPage'
 import ClientsPage from './pages/ClientsPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import PersonalAgendaPage from './pages/PersonalAgendaPage'
 import ServicesPage from './pages/ServicesPage'
 import WhatsAppConnectPage from './pages/WhatsAppConnectPage'
 
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="agenda" element={<AppointmentsPage />} />
         <Route path="agenda/novo" element={<AppointmentFormPage />} />
         <Route path="agenda/:id/editar" element={<AppointmentFormPage />} />
+        <Route path="agenda-pessoal" element={<PersonalAgendaPage />} />
         <Route path="agendamentos" element={<Navigate to="/agenda" replace />} />
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="servicos" element={<ServicesPage />} />
