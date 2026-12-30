@@ -2273,3 +2273,31 @@ textarea.input {
 .personal-block-card p {
   margin: 8px 0 12px;
 }
+
+.block-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.block-mode-option {
+  border: 1px solid color-mix(in srgb, var(--blush) 50%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--blush-soft));
+  color: var(--ink);
+  padding: 12px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.block-mode-option.selected {
+  background: linear-gradient(180deg, var(--blush-soft) 0%, var(--blush) 100%);
+  border-color: color-mix(in srgb, var(--accent-deep) 22%, var(--blush));
+}
+
+@media (max-width: 640px) {
+  .block-mode {
+    grid-template-columns: 1fr;
+  }
+}

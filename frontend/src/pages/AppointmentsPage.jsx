@@ -417,7 +417,7 @@ export default function AppointmentsPage() {
               <p className="muted">
                 {block.allDay
                   ? 'Este dia está fechado. Nenhuma cliente pode ser marcada enquanto o bloqueio existir.'
-                  : 'Neste horário nenhuma cliente pode ser marcada.'}
+                  : 'Neste horário nenhuma cliente pode ser marcada. Fora dessa faixa, o mesmo dia continua livre.'}
               </p>
               <Link to="/agenda-pessoal" className="btn btn-secondary">
                 Gerenciar bloqueios

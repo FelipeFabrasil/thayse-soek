@@ -15,8 +15,8 @@ import { agendaHref } from '../lib/nav'
 const emptyForm = {
   date: toInputDate(new Date()),
   allDay: true,
-  startTime: '14:00',
-  endTime: '16:00',
+  startTime: '08:00',
+  endTime: '10:00',
   reason: '',
 }
 
@@ -108,7 +108,7 @@ export default function PersonalAgendaPage() {
     <div className="page-stack animate-fade">
       <PageHeader
         title="Agenda pessoal"
-        subtitle="Bloqueie um dia ou um horário seu. Enquanto o bloqueio existir, nenhuma cliente pode ser marcada nesse período."
+        subtitle="Bloqueie o dia inteiro ou uma faixa. Você escolhe o início e o fim. Enquanto o bloqueio existir, nenhuma cliente pode ser marcada nesse período."
         actions={
           <ButtonLink href="/agenda" variant="secondary">
             Ver agenda
@@ -130,17 +130,36 @@ export default function PersonalAgendaPage() {
               required
             />
           </Field>
-          <label className="field" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <input
-              type="checkbox"
-              checked={form.allDay}
-              onChange={(e) => setForm({ ...form, allDay: e.target.checked })}
-            />
-            <span>Dia inteiro</span>
-          </label>
+          <div className="field">
+            <span className="field-label">Tipo de bloqueio</span>
+            <div className="block-mode" role="radiogroup" aria-label="Tipo de bloqueio">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={form.allDay}
+                className={`block-mode-option${form.allDay ? ' selected' : ''}`}
+                onClick={() => setForm({ ...form, allDay: true })}
+              >
+                Dia inteiro
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!form.allDay}
+                className={`block-mode-option${!form.allDay ? ' selected' : ''}`}
+                onClick={() => setForm({ ...form, allDay: false })}
+              >
+                Faixa de horário
+              </button>
+            </div>
+            <span className="field-hint">
+              Na faixa, você escolhe qualquer início e fim. Exemplo: 08:00–10:00. Fora desse
+              intervalo, no mesmo dia, ainda dá para marcar cliente.
+            </span>
+          </div>
           {!form.allDay ? (
             <div className="grid-form cols-2">
-              <Field label="Início">
+              <Field label="Início" hint="Qualquer horário. Ex.: 08:00">
                 <input
                   className="input"
                   type="time"
@@ -149,7 +168,7 @@ export default function PersonalAgendaPage() {
                   required
                 />
               </Field>
-              <Field label="Fim">
+              <Field label="Fim" hint="Qualquer horário depois do início. Ex.: 10:00">
                 <input
                   className="input"
                   type="time"

@@ -104,6 +104,34 @@ class PersonalBlockTest {
     }
 
     @Test
+    void chosenMorningRangeBlocksOnlyThatInterval() {
+        LocalDate date = LocalDate.of(2027, 1, 22);
+        personalBlockService.create(
+                new PersonalBlockRequest(
+                        date, false, LocalTime.of(8, 0), LocalTime.of(10, 0), "Compromisso"));
+
+        assertThatThrownBy(
+                        () ->
+                                appointmentService.create(
+                                        new AppointmentRequest(
+                                                clientId, serviceId, date.atTime(9, 0), null, 60)))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(
+                        ex -> {
+                            ResponseStatusException rse = (ResponseStatusException) ex;
+                            assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                            assertThat(rse.getReason()).contains("08:00");
+                            assertThat(rse.getReason()).contains("10:00");
+                        });
+
+        AppointmentResponse after =
+                appointmentService.create(
+                        new AppointmentRequest(
+                                clientId, serviceId, date.atTime(10, 30), null, 60));
+        assertThat(after.startsAt().toLocalTime()).isEqualTo(LocalTime.of(10, 30));
+    }
+
+    @Test
     void timedBlockAllowsSlotsOutsideTheRange() {
         LocalDate date = LocalDate.of(2027, 1, 18);
         personalBlockService.create(
