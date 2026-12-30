@@ -84,7 +84,12 @@ public class ServiceOfferingService {
     private void apply(ServiceOffering service, ServiceRequest request) {
         service.setName(request.name().trim());
         service.setDescription(request.description());
-        service.setDurationMinutes(request.durationMinutes());
+        Integer duration = request.durationMinutes();
+        if (duration != null && (duration < 15 || duration > 720)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Duração sugerida deve estar entre 15 e 720 minutos");
+        }
+        service.setDurationMinutes(duration);
         service.setPrice(request.price());
         service.setActive(request.active() == null || request.active());
     }

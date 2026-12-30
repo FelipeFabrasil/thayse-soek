@@ -321,7 +321,7 @@ public class DataSeeder implements CommandLineRunner {
             if (existing.isPresent()) {
                 ServiceOffering service = existing.get();
                 service.setDescription(seed.description());
-                service.setDurationMinutes(seed.durationMinutes());
+                // Keep owner-edited duration (including a cleared suggestion).
                 service.setPrice(new BigDecimal(seed.price()));
                 service.setActive(true);
                 serviceOfferingRepository.save(service);

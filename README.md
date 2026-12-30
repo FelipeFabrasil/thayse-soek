@@ -122,14 +122,14 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | POST | `/api/auth/reset-password` | não | Esqueci a senha com o mesmo código → JWT |
 | POST | `/api/auth/change-password` | JWT | Troca senha (senha atual + nova) |
 | GET | `/api/health` | não | Health check |
-| CRUD | `/api/services` | JWT | Serviços |
+| CRUD | `/api/services` | JWT | Serviços (`durationMinutes` opcional, só sugestão) |
 | GET | `/api/services/price-catalog.pdf` | JWT | PDF A4 “Tabela de valores” (serviços ativos) |
 | CRUD | `/api/clients` | JWT | Clientes |
 | POST | `/api/clients/import-whatsapp` | JWT | Importa contatos selecionados (`{ contacts: [{ name, phone }] }`); telefone duplicado é ignorado |
-| GET/POST/PUT | `/api/appointments` | JWT | Agendamentos (criação/edição calcula `endsAt` pela duração do serviço e **bloqueia conflitos** com HTTP 409) |
+| GET/POST/PUT | `/api/appointments` | JWT | Agendamentos (criação/edição usa `durationMinutes` do atendimento para calcular `endsAt` e **bloqueia conflitos** com HTTP 409). Sem duração, cai na sugestão do serviço ou 60 min |
 | POST | `/api/appointments/batch` | JWT | Cria vários horários para o mesmo cliente (conflito por slot + entre slots do lote). Com `sendConfirmation=false` devolve preview da mensagem WhatsApp sem enviar |
 | POST | `/api/appointments/send-agenda` | JWT | Envia (ou stub) a agenda WhatsApp com a lista de IDs já salvos — não altera `reminderSentAt` |
-| POST | `/api/appointments/check-conflict` | JWT | Pré-checagem de conflito (duração do serviço → intervalo) |
+| POST | `/api/appointments/check-conflict` | JWT | Pré-checagem de conflito (duração informada no atendimento → intervalo) |
 | POST | `/api/appointments/{id}/cancel` | JWT | Cancelar |
 | POST | `/api/appointments/{id}/send-reminder` | JWT | Lembrete WhatsApp (manual; automático 24h antes via scheduler) |
 | GET | `/api/whatsapp/status` | JWT | Status da instância Evolution (`conectado` / `desconectado`, `phone` quando aberto) |
@@ -139,7 +139,7 @@ Painel em `http://localhost:5173` (proxy `/api` → `:8080` no Vite).
 | POST | `/api/whatsapp/disconnect` | JWT | Desconecta a instância `EVOLUTION_INSTANCE` |
 | POST | `/api/whatsapp/reconnect` | JWT | Logout + recomeça pareamento da mesma instância |
 
-Agenda admin: vistas **dia / semana / mês**, criar e editar/mover pelo calendário. O fluxo **Marcar horários** é colaborativo: calendário + lista clara de dias/horários escolhidos; depois de salvar, o próximo passo óbvio é **enviar a agenda no WhatsApp** (Evolution ou copiar / abrir no WhatsApp se estiver em stub). Conflitos de horário sobrepostos são bloqueados no backend e avisados no formulário.
+Agenda admin: vistas **dia / semana / mês**, criar e editar/mover pelo calendário. O fluxo **Marcar horários** é colaborativo: calendário + lista clara de dias/horários escolhidos; a dona informa a **duração daquele atendimento** (a sugestão do serviço só pré-preenche). Depois de salvar, o próximo passo óbvio é **enviar a agenda no WhatsApp** (Evolution ou copiar / abrir no WhatsApp se estiver em stub). Conflitos usam o intervalo `startsAt`–`endsAt` gravado no agendamento, não um tempo fixo do serviço. Não há agendamento público pelo cliente neste MVP.
 
 Com `EVOLUTION_ENABLED=false` (padrão), confirmação de lote e send-reminder **registram stub no log** — útil para testar o fluxo sem Evolution. Com Evolution ligada, a dona pareia em **WhatsApp** / **Conta → Conectar WhatsApp**. Envio de agenda e lembretes usam a instância conectada; se estiver desconectada, a API devolve erro claro (HTTP 503) e a UI avisa. Lembretes automáticos (~24h antes) varrem `SCHEDULED` com `reminderSentAt` nulo na janela `REMINDER_HOURS_BEFORE`, enviam (ou stub) e gravam `reminderSentAt` só em sucesso. Reagendar limpa `reminderSentAt`.
 

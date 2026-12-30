@@ -13,7 +13,7 @@ export const mainNav = [
   {
     href: '/servicos',
     label: 'Serviços',
-    description: 'Catálogo, duração e preço',
+    description: 'Catálogo e preço',
   },
   {
     href: '/whatsapp',

@@ -24,6 +24,35 @@ const TIME_OPTIONS = Array.from({ length: 28 }, (_, i) => {
   return `${String(hour).padStart(2, '0')}:${min}`
 })
 
+const DEFAULT_DURATION = 60
+const MIN_DURATION = 15
+const MAX_DURATION = 720
+
+function suggestedDuration(service) {
+  const minutes = Number(service?.durationMinutes)
+  if (Number.isFinite(minutes) && minutes >= MIN_DURATION) return minutes
+  return DEFAULT_DURATION
+}
+
+function parseDuration(value, fallback = DEFAULT_DURATION) {
+  const minutes = Number(value)
+  if (Number.isFinite(minutes) && minutes >= MIN_DURATION && minutes <= MAX_DURATION) {
+    return Math.round(minutes)
+  }
+  return fallback
+}
+
+function appointmentDuration(appt, fallback = DEFAULT_DURATION) {
+  if (appt?.durationMinutes) return parseDuration(appt.durationMinutes, fallback)
+  if (appt?.startsAt && appt?.endsAt) {
+    const minutes = Math.round(
+      (parseLocal(appt.endsAt).getTime() - parseLocal(appt.startsAt).getTime()) / 60000,
+    )
+    return parseDuration(minutes, fallback)
+  }
+  return fallback
+}
+
 let slotKeySeq = 1
 function newSlot(preset = {}) {
   return {
@@ -31,6 +60,10 @@ function newSlot(preset = {}) {
     serviceId: preset.serviceId || '',
     date: preset.date || toInputDate(new Date()),
     time: preset.time || '09:00',
+    durationMinutes:
+      preset.durationMinutes === '' || preset.durationMinutes == null
+        ? DEFAULT_DURATION
+        : preset.durationMinutes,
     conflictWarn: '',
     previewEnd: '',
   }
@@ -68,6 +101,7 @@ export default function AppointmentFormPage() {
   const [services, setServices] = useState([])
   const [clientId, setClientId] = useState('')
   const [serviceId, setServiceId] = useState('')
+  const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION)
   const [date, setDate] = useState(presetDate)
   const [time, setTime] = useState('09:00')
   const [notes, setNotes] = useState('')
@@ -114,6 +148,7 @@ export default function AppointmentFormPage() {
           if (cancelled) return
           setClientId(String(appt.clientId))
           setServiceId(String(appt.serviceId))
+          setDurationMinutes(appointmentDuration(appt))
           const start = parseLocal(appt.startsAt)
           setDate(toInputDate(start))
           setTime(toInputTime(start))
@@ -134,10 +169,13 @@ export default function AppointmentFormPage() {
             setClientId(String(clientList[0].id))
           }
           const defaultServiceId = active[0] ? String(active[0].id) : ''
+          const defaultDuration = suggestedDuration(active[0])
           if (active[0]) setServiceId(defaultServiceId)
+          setDurationMinutes(defaultDuration)
           setDraft((prev) => ({
             ...prev,
             serviceId: prev.serviceId || defaultServiceId,
+            durationMinutes: prev.durationMinutes || defaultDuration,
           }))
         }
       } catch (err) {
@@ -154,6 +192,7 @@ export default function AppointmentFormPage() {
   const editorDate = isEdit ? date : draft.date
   const editorTime = isEdit ? time : draft.time
   const editorServiceId = isEdit ? serviceId : draft.serviceId || serviceId
+  const editorDuration = isEdit ? durationMinutes : draft.durationMinutes
 
   const selectedDate = useMemo(() => parseLocal(`${editorDate}T12:00:00`), [editorDate])
   const calendarCells = useMemo(() => buildMonthCells(calMonth), [calMonth])
@@ -197,13 +236,26 @@ export default function AppointmentFormPage() {
     }
   }
 
+  function setEditorDuration(next) {
+    const value = next === '' ? '' : next
+    if (isEdit) {
+      setDurationMinutes(value)
+    } else {
+      setDraft((prev) => ({ ...prev, durationMinutes: value }))
+    }
+  }
+
   const siblingSlotsKey = useMemo(
-    () => slots.map((s) => `${s.key}:${s.serviceId}:${s.date}:${s.time}`).join('|'),
+    () =>
+      slots
+        .map((s) => `${s.key}:${s.serviceId}:${s.date}:${s.time}:${s.durationMinutes}`)
+        .join('|'),
     [slots],
   )
 
   useEffect(() => {
-    if (!editorServiceId || !editorDate || !editorTime) {
+    const duration = parseDuration(editorDuration, 0)
+    if (!editorServiceId || !editorDate || !editorTime || duration < MIN_DURATION) {
       if (isEdit) {
         setConflictWarn('')
         setPreviewEnd('')
@@ -220,22 +272,17 @@ export default function AppointmentFormPage() {
           serviceId: Number(editorServiceId),
           startsAt: `${editorDate}T${editorTime}:00`,
           excludeId: isEdit ? Number(id) : null,
+          durationMinutes: duration,
         })
         if (cancelled) return
 
         let warn = result.conflict ? result.message : ''
         const endLabel = formatTime(parseLocal(result.endsAt))
-        const duration =
-          services.find((s) => String(s.id) === String(editorServiceId))?.durationMinutes ||
-          result.durationMinutes ||
-          60
 
         if (!isEdit) {
           for (const other of slots) {
             if (!other.serviceId || !other.date || !other.time) continue
-            const otherDuration =
-              services.find((s) => String(s.id) === String(other.serviceId))?.durationMinutes ||
-              duration
+            const otherDuration = parseDuration(other.durationMinutes, duration)
             if (
               slotsOverlapLocal(
                 { date: editorDate, time: editorTime },
@@ -261,9 +308,9 @@ export default function AppointmentFormPage() {
         }
       } catch {
         if (!cancelled) {
-          if (selectedService) {
+          if (duration >= MIN_DURATION) {
             const start = parseLocal(`${editorDate}T${editorTime}:00`)
-            const end = new Date(start.getTime() + selectedService.durationMinutes * 60000)
+            const end = new Date(start.getTime() + duration * 60000)
             const endLabel = formatTime(end)
             if (isEdit) {
               setConflictWarn('')
@@ -290,11 +337,10 @@ export default function AppointmentFormPage() {
     editorServiceId,
     editorDate,
     editorTime,
+    editorDuration,
     id,
     isEdit,
-    selectedService,
     siblingSlotsKey,
-    services,
   ])
 
   const anySlotConflict = !isEdit && slots.some((s) => Boolean(s.conflictWarn))
@@ -303,7 +349,13 @@ export default function AppointmentFormPage() {
     !clients.length ||
     slots.length === 0 ||
     anySlotConflict ||
-    slots.some((s) => !s.serviceId || !s.date || !s.time)
+    slots.some(
+      (s) =>
+        !s.serviceId ||
+        !s.date ||
+        !s.time ||
+        parseDuration(s.durationMinutes, 0) < MIN_DURATION,
+    )
 
   async function onSubmit(event) {
     event.preventDefault()
@@ -312,11 +364,18 @@ export default function AppointmentFormPage() {
     setInfo('')
     try {
       if (isEdit) {
+        const duration = parseDuration(durationMinutes, 0)
+        if (duration < MIN_DURATION) {
+          setError('Informe a duração deste atendimento (mínimo 15 minutos).')
+          setSaving(false)
+          return
+        }
         const body = {
           clientId: Number(clientId),
           serviceId: Number(serviceId),
           startsAt: `${date}T${time}:00`,
           notes: notes || null,
+          durationMinutes: duration,
         }
         await api.updateAppointment(id, body)
         goAgenda(date)
@@ -331,6 +390,7 @@ export default function AppointmentFormPage() {
           serviceId: Number(s.serviceId),
           startsAt: slotStartsAt(s),
           notes: null,
+          durationMinutes: parseDuration(s.durationMinutes),
         })),
       }
       const result = await api.createAppointmentsBatch(body)
@@ -487,19 +547,17 @@ export default function AppointmentFormPage() {
     }
   }
 
-  function durationFor(serviceIdValue, fallback = 60) {
-    return (
-      services.find((s) => String(s.id) === String(serviceIdValue))?.durationMinutes || fallback
-    )
+  function durationForSlot(slot, fallback = DEFAULT_DURATION) {
+    return parseDuration(slot?.durationMinutes, fallback)
   }
 
   function findNextFreeTime(base, existingSlots) {
-    const duration = durationFor(base.serviceId)
+    const duration = durationForSlot(base)
     const startIdx = Math.max(0, TIME_OPTIONS.indexOf(base.time))
     for (let i = startIdx; i < TIME_OPTIONS.length; i += 1) {
       const candidate = { ...base, time: TIME_OPTIONS[i] }
       const overlaps = existingSlots.some((other) =>
-        slotsOverlapLocal(candidate, other, duration, durationFor(other.serviceId, duration)),
+        slotsOverlapLocal(candidate, other, duration, durationForSlot(other, duration)),
       )
       if (!overlaps) return TIME_OPTIONS[i]
     }
@@ -510,6 +568,10 @@ export default function AppointmentFormPage() {
   function addDraftToList() {
     if (!draft.serviceId || !draft.date || !draft.time) {
       setError('Escolha serviço, dia e horário antes de adicionar.')
+      return
+    }
+    if (parseDuration(draft.durationMinutes, 0) < MIN_DURATION) {
+      setError('Informe a duração deste atendimento (mínimo 15 minutos).')
       return
     }
     if (draftConflict) {
@@ -535,6 +597,7 @@ export default function AppointmentFormPage() {
         serviceId: draft.serviceId,
         date: draft.date,
         time: nextTime,
+        durationMinutes: parseDuration(draft.durationMinutes),
       }),
     )
   }
@@ -713,6 +776,7 @@ export default function AppointmentFormPage() {
                           </strong>
                           <span className="muted">
                             {svc ? svc.name : 'Serviço'}
+                            {slot.durationMinutes ? ` · ${parseDuration(slot.durationMinutes)} min` : ''}
                             {slot.conflictWarn ? ' · conflito' : ''}
                           </span>
                         </span>
@@ -735,14 +799,7 @@ export default function AppointmentFormPage() {
           </section>
         ) : null}
 
-        <Field
-          label={isEdit ? 'Serviço' : 'Serviço deste horário'}
-          hint={
-            selectedService
-              ? `Duração: ${selectedService.durationMinutes} min${editorPreviewEnd ? ` · termina às ${editorPreviewEnd}` : ''}`
-              : undefined
-          }
-        >
+        <Field label={isEdit ? 'Serviço' : 'Serviço deste horário'}>
           <select
             className="input"
             value={editorServiceId}
@@ -752,10 +809,29 @@ export default function AppointmentFormPage() {
             <option value="">Selecione…</option>
             {services.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.durationMinutes} min)
+                {s.name}
               </option>
             ))}
           </select>
+        </Field>
+
+        <Field
+          label={isEdit ? 'Duração deste atendimento (min)' : 'Duração deste horário (min)'}
+          hint={
+            selectedService?.durationMinutes
+              ? `Sugestão do serviço: ${selectedService.durationMinutes} min. Você pode mudar para encaixar.${editorPreviewEnd ? ` Termina às ${editorPreviewEnd}.` : ''}`
+              : `Informe quanto tempo esta cliente vai levar.${editorPreviewEnd ? ` Termina às ${editorPreviewEnd}.` : ''}`
+          }
+        >
+          <input
+            className="input"
+            type="number"
+            min={MIN_DURATION}
+            max={MAX_DURATION}
+            value={editorDuration}
+            onChange={(e) => setEditorDuration(e.target.value)}
+            required
+          />
         </Field>
 
         <div className="datetime-grid">
@@ -864,7 +940,13 @@ export default function AppointmentFormPage() {
             type="button"
             className="btn btn-secondary btn-pill"
             onClick={addDraftToList}
-            disabled={!draft.serviceId || !draft.date || !draft.time || Boolean(draftConflict)}
+            disabled={
+              !draft.serviceId ||
+              !draft.date ||
+              !draft.time ||
+              parseDuration(draft.durationMinutes, 0) < MIN_DURATION ||
+              Boolean(draftConflict)
+            }
           >
             + Adicionar horário à lista
           </button>
@@ -924,6 +1006,7 @@ export default function AppointmentFormPage() {
                 deleting ||
                 !clients.length ||
                 Boolean(conflictWarn) ||
+                parseDuration(durationMinutes, 0) < MIN_DURATION ||
                 status === 'CANCELLED'
               : createDisabled
           }
